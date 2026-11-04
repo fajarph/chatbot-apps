@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const { logGeminiStartup } = require('./config/gemini');
+const { logGeminiStartup, validateGeminiConfig } = require('./config/gemini');
 const { corsOptions } = require('./config/cors');
 
 const authRoutes = require('./routes/auth');
@@ -17,20 +17,35 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 
+// Validasi environment saat module load, bukan saat request pertama dan bukan di
+// callback app.listen (callback itu dilewati ketika VERCEL=1).
+// Script migrasi/seed tidak terpengaruh karena meng-import modul config langsung.
+const validateStartupEnv = () => {
+  const errors = [];
+
+  if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
+    errors.push('JWT_SECRET wajib diisi di .env (lihat .env.example)');
+  }
+
+  try {
+    validateGeminiConfig();
+  } catch (err) {
+    errors.push(err.message);
+  }
+
+  if (errors.length > 0) {
+    errors.forEach((message) => console.error(`❌ ${message}`));
+    console.error('❌ Server tidak dijalankan karena konfigurasi environment belum lengkap.');
+    process.exit(1);
+  }
+};
+
+validateStartupEnv();
+
 // Middleware
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 app.use(express.json());
-
-// [DIAGNOSTIC] Logging sementara — hapus setelah routing terverifikasi
-app.use((req, _res, next) => {
-  console.log('[DIAG]', req.method, JSON.stringify({
-    originalUrl: req.originalUrl,
-    url:         req.url,
-    baseUrl:     req.baseUrl,
-  }));
-  next();
-});
 
 app.get("/ping", (req, res) => {
   res.json({
@@ -62,24 +77,6 @@ app.get('/api/health', (req, res) => {
 // Alias singkat untuk cek Ngrok / uptime monitor
 app.get('/health', (req, res) => {
   res.redirect('/api/health');
-});
-
-console.log("===== REGISTERED ROUTES =====");
-
-app._router.stack.forEach((layer) => {
-  if (layer.route) {
-    console.log(
-      `[ROUTE] ${Object.keys(layer.route.methods).join(",").toUpperCase()} ${layer.route.path}`
-    );
-  } else if (layer.name === "router") {
-    layer.handle.stack.forEach((handler) => {
-      if (handler.route) {
-        console.log(
-          `[ROUTE] ${Object.keys(handler.route.methods).join(",").toUpperCase()} ${handler.route.path}`
-        );
-      }
-    });
-  }
 });
 
 // 404 handler

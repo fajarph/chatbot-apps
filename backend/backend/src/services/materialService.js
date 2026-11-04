@@ -4,11 +4,13 @@ const materialRepository = require('../repositories/materialRepository');
 const { extractTextFromDocument, FILE_TYPE_LABELS } = require('./documentExtractorService');
 const { splitTextIntoChunks, splitSegmentsIntoChunks } = require('./chunkService');
 
-const DAILY_LIMIT_MESSAGE =
-  'Batas upload file harian sudah tercapai. Maksimal 2 file per hari.';
+const buildDailyLimitMessage = () =>
+  `Batas upload file harian sudah tercapai. Maksimal ${materialRepository.DAILY_UPLOAD_LIMIT} file per hari.`;
+
+const DAILY_LIMIT_MESSAGE = buildDailyLimitMessage();
 
 class UploadLimitError extends Error {
-  constructor(message = DAILY_LIMIT_MESSAGE) {
+  constructor(message = buildDailyLimitMessage()) {
     super(message);
     this.name = 'UploadLimitError';
     this.statusCode = 429;

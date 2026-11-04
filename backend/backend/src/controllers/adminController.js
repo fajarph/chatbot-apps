@@ -49,13 +49,9 @@ const uploadRps = async (req, res) => {
 };
 
 const getLatestRps = async (req, res) => {
-  console.log('[DEBUG CONTROLLER] getLatestRps() dipanggil');
-  console.log('[DEBUG CONTROLLER] req.user:', req.user);
   try {
     const doc = await adminRepository.getLatestRpsDocument();
-    console.log('[DEBUG CONTROLLER] Hasil getLatestRpsDocument():', doc);
     if (!doc) {
-      console.log('[DEBUG CONTROLLER] doc null/undefined — mengirim { document: null }');
       return res.json({ document: null });
     }
     const responsePayload = {
@@ -65,10 +61,9 @@ const getLatestRps = async (req, res) => {
         created_at: doc.created_at
       }
     };
-    console.log('[DEBUG CONTROLLER] Response dikirim:', JSON.stringify(responsePayload));
     return res.json(responsePayload);
   } catch (error) {
-    console.error('[DEBUG CONTROLLER] Error in getLatestRps:', error);
+    console.error('[adminController] Error in getLatestRps:', error.message);
     res.status(500).json({ message: 'Terjadi kesalahan saat mengambil RPS.' });
   }
 };
