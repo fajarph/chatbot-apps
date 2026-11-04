@@ -1,0 +1,275 @@
+package com.chatbotai.mobile.ui.chat
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chatbotai.mobile.data.model.ChatMessage
+import com.chatbotai.mobile.ui.components.AssistantText
+import com.chatbotai.mobile.ui.components.NetbotButton
+import com.chatbotai.mobile.ui.components.NetbotOrb
+import com.chatbotai.mobile.ui.components.SourceDisclosure
+import com.chatbotai.mobile.ui.components.TypingDots
+import com.chatbotai.mobile.ui.icons.NetbotIcons
+
+@Composable
+fun UserMessageBubble(
+    message: ChatMessage,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier.fillMaxWidth()) {
+        Spacer(Modifier.weight(0.15f))
+        Surface(
+            modifier = Modifier.weight(1f, fill = false),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomEnd = 4.dp,
+                bottomStart = 16.dp,
+            ),
+        ) {
+            Text(
+                text = message.text,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 23.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun AssistantIdentity(
+    label: String = "General knowledge",
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        NetbotOrb(size = 28.dp)
+        Text(
+            text = "NETBOT",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+fun AssistantMessage(
+    message: ChatMessage,
+    sourceExpanded: Boolean,
+    onToggleSource: () -> Unit,
+    onUploadRps: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        AssistantIdentity()
+        AssistantText(
+            text = message.text.trim(),
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        SourceDisclosure(
+            expanded = sourceExpanded,
+            onToggle = onToggleSource,
+            onUploadRps = onUploadRps,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        ResponseActions(modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+@Composable
+fun ResponseActions(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ResponseAction(NetbotIcons.Copy, "Salin jawaban")
+        ResponseAction(NetbotIcons.ThumbsUp, "Jawaban membantu")
+        ResponseAction(NetbotIcons.ThumbsDown, "Jawaban tidak membantu")
+        ResponseAction(NetbotIcons.RotateCcw, "Buat ulang jawaban")
+    }
+}
+
+@Composable
+private fun ResponseAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+) {
+    IconButton(onClick = {}, modifier = Modifier.size(24.dp)) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(17.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun ThinkingBlock(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        AssistantIdentity()
+        Row(
+            modifier = Modifier.padding(top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TypingDots(color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = "Working through your question...",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        Text(
+            text = "Preparing a step-by-step explanation.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+    }
+}
+
+@Composable
+fun ChatErrorCard(
+    onRetry: () -> Unit,
+    onCopyQuestion: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = NetbotIcons.WifiOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = "A small interruption.",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 19.sp,
+                        lineHeight = 28.5.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            Text(
+                text = "We couldn't reach NETBOT. Check your connection and try again.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+            Text(
+                text = "Your question is still here. No need to retype it.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+            NetbotButton(
+                text = "Try again",
+                onClick = onRetry,
+                icon = NetbotIcons.RotateCcw,
+                modifier = Modifier.padding(top = 18.dp),
+            )
+            Text(
+                text = "Copy my question",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp)
+                    .clickable(onClick = onCopyQuestion),
+            )
+        }
+    }
+}
+
+@Composable
+fun OpeningState(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(48.dp))
+        NetbotOrb(size = 96.dp)
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = "Opening your space...",
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Getting things ready for a fresh perspective.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        TypingDots(color = MaterialTheme.colorScheme.primary, dotSize = 5)
+        Spacer(Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}

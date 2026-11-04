@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+**/build/
+.gradle/
+frontend/.gradle/
+.kotlin/
+frontend/.kotlin/
+frontend/local.properties
+local.properties
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+
+# Runtime uploads (code uses multer memoryStorage)
+backend/backend/uploads/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.fleet/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Large design assets (kept out of the code repo)
+frontend/design/figma/
