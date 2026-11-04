@@ -2,7 +2,14 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
+
+// Base URL API. Override tanpa mengubah kode:
+//   .\gradlew.bat :app:assembleDebug -PAPI_BASE_URL=http://192.168.1.10:5000
+val apiBaseUrlOverride = (findProperty("API_BASE_URL") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+val debugApiBaseUrl = apiBaseUrlOverride ?: "http://10.0.2.2:5000"
+val releaseApiBaseUrl = apiBaseUrlOverride ?: "https://ganti-domain-anda.example"
 
 android {
     namespace = "com.chatbotai.mobile"
@@ -17,8 +24,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Emulator memetakan host ke 10.0.2.2. Untuk device fisik pakai
+            // -PAPI_BASE_URL=http://<IP-LAN>:5000 atau URL ngrok.
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -37,6 +50,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -61,6 +75,14 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    // Dipakai di ApiClient (main source set) untuk logging level BASIC saat debug,
+    // jadi harus tersedia juga saat kompilasi release.
+    implementation(libs.okhttp.logging)
+    implementation(libs.androidx.datastore.preferences)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

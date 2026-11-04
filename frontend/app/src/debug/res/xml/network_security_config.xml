@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dipakai hanya oleh build debug (lihat app/src/debug/AndroidManifest.xml).
+     Cleartext dibutuhkan untuk http://10.0.2.2:5000 (emulator) dan
+     http://<IP-LAN>:5000 (device fisik) saat development. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
