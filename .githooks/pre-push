@@ -1,0 +1,28 @@
+#!/bin/sh
+# Cegah push langsung ke main. Semua perubahan lewat branch + pull request.
+#
+# Aktifkan sekali per clone:
+#   git config core.hooksPath .githooks
+#
+# Repo private pada GitHub Free tidak bisa memakai branch protection / ruleset,
+# jadi aturan ini dijaga di sisi klien.
+
+protected_branches="refs/heads/main"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  for protected in $protected_branches; do
+    if [ "$remote_ref" = "$protected" ]; then
+      echo "" >&2
+      echo "  DITOLAK: push langsung ke 'main' tidak diizinkan." >&2
+      echo "  Alur yang benar:" >&2
+      echo "    git switch -c sprint1/nama-tugas" >&2
+      echo "    git add -A && git commit -m \"...\"" >&2
+      echo "    git push -u origin HEAD" >&2
+      echo "  Lalu buka pull request ke main." >&2
+      echo "" >&2
+      exit 1
+    fi
+  done
+done
+
+exit 0

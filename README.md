@@ -48,6 +48,24 @@ Prasyarat: JDK 21 dan Android SDK Platform 35. Detail setup (termasuk Gradle JDK
 dan `local.properties`) ada di [`docs/SETUP.md`](docs/SETUP.md); catatan khusus
 aplikasi ada di [`frontend/README.md`](frontend/README.md).
 
+## Alur kontribusi
+
+Branch `main` dijaga: **jangan commit atau push langsung ke `main`**. Semua perubahan
+lewat branch dan pull request.
+
+```powershell
+git config core.hooksPath .githooks   # sekali per clone
+git switch -c sprint1/nama-tugas
+# ...kerjakan perubahan...
+git add -A
+git commit -m "feat(scope): ringkasan"
+git push -u origin HEAD               # lalu buka pull request ke main
+```
+
+Hook `pre-push` di `.githooks/` menolak push ke `main`. Ini dipakai karena repo
+private pada GitHub Free tidak menyediakan branch protection/ruleset; kalau nanti
+repo di-upgrade ke Pro atau dibuat public, aktifkan juga proteksi di sisi GitHub.
+
 ## Struktur
 
 ```
