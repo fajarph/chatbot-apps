@@ -23,7 +23,7 @@ const migrate = async () => {
         id SERIAL PRIMARY KEY,
         original_name VARCHAR(255) NOT NULL,
         file_name VARCHAR(255) NOT NULL,
-        file_path VARCHAR(500) NOT NULL,
+        file_path VARCHAR(500),
         file_size INTEGER NOT NULL,
         mime_type VARCHAR(100) NOT NULL,
         extracted_text TEXT,
@@ -33,6 +33,13 @@ const migrate = async () => {
         updated_at TIMESTAMP DEFAULT NOW()
       );
     `);
+
+    // DB lama: `CREATE TABLE IF NOT EXISTS` tidak mengubah kolom yang sudah ada,
+    // jadi NOT NULL pada file_path harus dilepas lewat ALTER. File diproses di
+    // memori (multer memoryStorage) dan controller menyimpan `file_path: null`.
+    await client.query(
+      'ALTER TABLE rps_documents ALTER COLUMN file_path DROP NOT NULL;'
+    );
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS chat_sessions (
