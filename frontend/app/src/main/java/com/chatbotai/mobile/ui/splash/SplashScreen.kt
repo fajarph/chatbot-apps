@@ -10,26 +10,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chatbotai.mobile.ui.components.NetbotButton
 import com.chatbotai.mobile.ui.components.NetbotOrb
 import com.chatbotai.mobile.ui.components.NetbotScreen
-import kotlinx.coroutines.delay
 
+/**
+ * Splash tidak lagi melakukan navigasi sendiri: [com.chatbotai.mobile.ui.NetbotApp]
+ * yang memeriksa token dan menentukan layar berikutnya. Saat pemeriksaan gagal
+ * karena jaringan, [showRetry] menampilkan tombol coba lagi tanpa menghapus token.
+ */
 @Composable
 fun SplashScreen(
-    onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    showRetry: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
-    LaunchedEffect(Unit) {
-        delay(1800)
-        onFinished()
-    }
-
     NetbotScreen(topBar = {}, modifier = modifier) {
         Column(
             modifier = Modifier
@@ -52,6 +52,22 @@ fun SplashScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (showRetry) {
+                Spacer(Modifier.height(32.dp))
+                Text(
+                    text = "Tidak dapat menghubungi server. Periksa koneksi Anda.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                NetbotButton(
+                    text = "Coba lagi",
+                    onClick = onRetry,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         Text(

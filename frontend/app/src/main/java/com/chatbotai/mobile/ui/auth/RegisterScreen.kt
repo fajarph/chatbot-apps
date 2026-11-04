@@ -42,13 +42,15 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 @Composable
 fun RegisterScreen(
     onBack: () -> Unit,
-    onCreateAccount: () -> Unit,
+    onCreateAccount: (String, String, String) -> Unit,
     onLogIn: () -> Unit,
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    isSubmitting: Boolean = false,
+    errorMessage: String? = null,
 ) {
-    var name by rememberSaveable { mutableStateOf("Alex Morgan") }
-    var email by rememberSaveable { mutableStateOf("alex.morgan@example.com") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(true) }
@@ -177,11 +179,20 @@ fun RegisterScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
             NetbotButton(
-                text = "Create account",
-                onClick = onCreateAccount,
+                text = if (isSubmitting) "Memproses..." else "Create account",
+                onClick = { onCreateAccount(name, email, password) },
                 icon = NetbotIcons.ArrowRight,
-                enabled = name.isNotBlank() && email.isNotBlank() && password.isNotBlank() && agreed,
+                enabled = name.isNotBlank() && email.isNotBlank() &&
+                    password.isNotBlank() && agreed && !isSubmitting,
             )
 
             Text(

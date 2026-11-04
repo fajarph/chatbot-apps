@@ -51,6 +51,7 @@ class ApiClient(
         .build()
 
     val health: HealthApi = retrofit.create(HealthApi::class.java)
+    val auth: AuthApi = retrofit.create(AuthApi::class.java)
 }
 
 val ApiJson = Json {
