@@ -9,6 +9,7 @@ Dokumen terkait:
 - [`README.md`](../README.md) — ringkasan proyek dan quickstart.
 - [`PRD.md`](../PRD.md) — kontrak API, kondisi proyek, dan rencana integrasi.
 - [`frontend/README.md`](../frontend/README.md) — catatan khusus aplikasi Android.
+- [`NEON-DBEAVER.md`](NEON-DBEAVER.md) — memakai Neon (PostgreSQL cloud) dan klien DBeaver.
 
 > Repo ini tidak memakai `engines`, `.nvmrc`, `Dockerfile`, atau tool monorepo.
 > Semua perintah backend dijalankan dari `backend/backend`; perintah Android dari
@@ -23,7 +24,7 @@ Dokumen terkait:
 |---|---|---|---|
 | Node.js 18+ | Backend dan generator ikon | Ya, untuk backend | Versi 18+ disarankan karena `tools/gen-icons.mjs` memakai `fetch` global. Repo tidak mematok versi Node. |
 | npm | Install dependency backend | Ya | Ikut terpasang bersama Node.js. |
-| PostgreSQL | Database backend | Ya | Butuh server PostgreSQL dan `psql`. Tidak ada versi minimum yang dipatok repo; migrasi memakai `to_tsvector('indonesian', ...)` dan GIN index. |
+| PostgreSQL | Database backend | Ya | Butuh server PostgreSQL dan `psql`. Tidak ada versi minimum yang dipatok repo; migrasi memakai `to_tsvector('indonesian', ...)` dan GIN index. Bisa memakai PostgreSQL lokal **atau** Neon (cloud) — lihat [`NEON-DBEAVER.md`](NEON-DBEAVER.md). |
 | Gemini API key | Fitur chat/AI | Ya, untuk fitur AI | Tanpa key, server tetap berjalan tetapi `POST /api/chat` mengembalikan 503. |
 | JDK 21 | Build aplikasi Android | Ya, untuk build Android | `frontend/gradle.properties` menunjuk ke JDK 21 Temurin. Build menargetkan bytecode Java 17. Gradle 8.7 tidak kompatibel dengan JDK 25 bawaan Android Studio. |
 | Android Studio | Membuka/menjalankan app | Ya, untuk Android | Gunakan versi yang mendukung AGP 8.6.0. |
@@ -56,6 +57,10 @@ dengan user PostgreSQL di mesin Anda.
 
 Nama database harus sama dengan nilai `DB_NAME` di `.env`. Contoh di
 `.env.example` memakai `chatbot_jaringan`.
+
+> Memakai Neon (cloud)? Pembuatan database, pengambilan connection string, dan
+> koneksi DBeaver dijelaskan di [`NEON-DBEAVER.md`](NEON-DBEAVER.md). Variabel
+> `DB_*` tetap sama, hanya nilainya yang berbeda.
 
 ### 2.3 Siapkan `.env`
 
@@ -220,6 +225,10 @@ Nilai default di bawah adalah default di kode atau contoh di `.env.example`.
 | `MATERIAL_DAILY_UPLOAD_LIMIT` | Tidak | `2` | Batas upload materi per user per hari. |
 | `FRONTEND_URL` | Tidak | — | Daftar origin tambahan untuk CORS, dipisah koma. `localhost:3000`, `localhost:5173`, dan `*.vercel.app` sudah diizinkan oleh kode. |
 | `VERCEL` | Tidak | — | Di-set otomatis oleh Vercel menjadi `1`; jangan set manual untuk development lokal. Saat nilainya `1`, server tidak memanggil `app.listen`. |
+
+Catatan Neon: semua nilai `DB_*` diisi dari connection string Neon (host **direct**
+untuk migrasi, host **pooler** untuk runtime serverless). Kode selalu memaksa SSL,
+jadi tidak ada opsi tambahan yang perlu diisi. Detail: [`NEON-DBEAVER.md`](NEON-DBEAVER.md).
 
 ### 2.10 Route dan admin
 

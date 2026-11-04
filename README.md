@@ -19,6 +19,7 @@ Rencana integrasi, kontrak API, temuan, dan keputusan yang masih terbuka ada di
 ## Prasyarat
 
 - Backend: Node.js 18+ dan PostgreSQL; satu Gemini API key untuk fitur chat.
+- Database: PostgreSQL lokal **atau** Neon (cloud) — lihat [`docs/NEON-DBEAVER.md`](docs/NEON-DBEAVER.md).
 - Android: JDK 21 dan Android SDK Platform 35.
 
 ## Menjalankan backend
@@ -53,6 +54,7 @@ aplikasi ada di [`frontend/README.md`](frontend/README.md).
 backend/backend/   # Express API + migrasi + service RAG
 frontend/          # Android app (Compose)
 docs/SETUP.md      # setup development, environment, troubleshooting, deploy
+docs/NEON-DBEAVER.md  # database Neon (cloud) dan klien DBeaver
 PRD.md             # analisis kondisi, kontrak API, rencana kerja
 ```
 
