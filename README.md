@@ -3,6 +3,9 @@
 Chatbot AI untuk mata kuliah Jaringan Komputer: backend Express + PostgreSQL + Gemini,
 dan aplikasi Android Kotlin/Jetpack Compose.
 
+Panduan setup lengkap (prasyarat, environment, troubleshooting, deploy) ada di
+[`docs/SETUP.md`](docs/SETUP.md).
+
 ## Status
 
 | Bagian | Status |
@@ -12,6 +15,11 @@ dan aplikasi Android Kotlin/Jetpack Compose.
 
 Rencana integrasi, kontrak API, temuan, dan keputusan yang masih terbuka ada di
 [`PRD.md`](PRD.md).
+
+## Prasyarat
+
+- Backend: Node.js 18+ dan PostgreSQL; satu Gemini API key untuk fitur chat.
+- Android: JDK 21 dan Android SDK Platform 35.
 
 ## Menjalankan backend
 
@@ -24,7 +32,8 @@ npm run dev
 ```
 
 Cek: `http://localhost:5000/api/health` dan `http://localhost:5000/ping`.
-Tidak ada test otomatis.
+Tidak ada test otomatis. Detail database, environment, dan troubleshooting ada di
+[`docs/SETUP.md`](docs/SETUP.md).
 
 ## Menjalankan aplikasi Android
 
@@ -34,15 +43,16 @@ cd frontend
 .\gradlew.bat :app:installDebug
 ```
 
-Prasyarat: JDK 21. Di mesin lain, hapus baris `org.gradle.java.home` di
-`frontend/gradle.properties` bila path JDK-nya berbeda. Detail ada di
-[`frontend/README.md`](frontend/README.md).
+Prasyarat: JDK 21 dan Android SDK Platform 35. Detail setup (termasuk Gradle JDK
+dan `local.properties`) ada di [`docs/SETUP.md`](docs/SETUP.md); catatan khusus
+aplikasi ada di [`frontend/README.md`](frontend/README.md).
 
 ## Struktur
 
 ```
 backend/backend/   # Express API + migrasi + service RAG
 frontend/          # Android app (Compose)
+docs/SETUP.md      # setup development, environment, troubleshooting, deploy
 PRD.md             # analisis kondisi, kontrak API, rencana kerja
 ```
 

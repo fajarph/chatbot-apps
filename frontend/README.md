@@ -5,12 +5,15 @@ Aplikasi chat AI untuk Android, dibangun dengan Kotlin + Jetpack Compose (Materi
 ## Status
 
 - Struktur proyek, tema, dan alur chat sudah berjalan.
-- Balasan asisten masih berasal dari `MockChatRepository` (data contoh, di-stream per kata).
+- Balasan asisten masih berasal dari `MockChatRepository` (data contoh, di-stream per blok paragraf).
 - Belum ada panggilan API: izin `INTERNET`, HTTP client, dan penyimpanan token belum ada.
   Rencana integrasi: `../PRD.md`.
 - Tampilan masih memakai palet sementara; token visual final menunggu akses ke file Figma.
 
 ## Menjalankan
+
+Panduan setup lengkap untuk backend dan Android ada di
+[`../docs/SETUP.md`](../docs/SETUP.md).
 
 1. Buka folder ini di Android Studio (Ladybug atau lebih baru).
 2. Pastikan **Gradle JDK** diset ke JDK 21:
