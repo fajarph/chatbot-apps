@@ -2,10 +2,21 @@ package com.chatbotai.mobile.ui
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chatbotai.mobile.NetbotApplication
+import com.chatbotai.mobile.data.remote.ApiError
+import com.chatbotai.mobile.data.remote.ApiResult
+import com.chatbotai.mobile.ui.auth.AuthViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -38,6 +49,17 @@ fun NetbotApp(
     val savedMaterials by appViewModel.savedMaterials.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    val container = remember(context) {
+        (context.applicationContext as NetbotApplication).container
+    }
+    val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
+    val authState by authViewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    var startRoute by remember { mutableStateOf<String?>(null) }
+    var startupFailed by remember { mutableStateOf(false) }
+    var startupAttempt by remember { mutableStateOf(0) }
+
     NetbotTheme(themeMode = settings.themeMode) {
         val navController = rememberNavController()
 
@@ -60,12 +82,48 @@ fun NetbotApp(
         ) {
             composable(Routes.Splash) {
                 SplashScreen(
-                    onFinished = {
-                        navController.navigate(Routes.Onboarding) {
-                            popUpTo(Routes.Splash) { inclusive = true }
-                        }
+                    showRetry = startupFailed,
+                    onRetry = {
+                        startupFailed = false
+                        startupAttempt += 1
                     },
                 )
+
+                LaunchedEffect(startupAttempt) {
+                    startupFailed = false
+                    val startedAt = System.currentTimeMillis()
+
+                    container.sessionManager.restore()
+                    val token = container.sessionManager.currentToken()
+
+                    val destination = if (token == null) {
+                        Routes.Onboarding
+                    } else {
+                        when (val result = container.authRepository.me()) {
+                            is ApiResult.Success -> Routes.Chat
+                            is ApiResult.Failure -> if (result.error is ApiError.Unauthorized) {
+                                Routes.Login
+                            } else {
+                                // Jaringan/5xx: token TIDAK dihapus, tampilkan coba lagi.
+                                startupFailed = true
+                                null
+                            }
+                        }
+                    }
+
+                    val elapsed = System.currentTimeMillis() - startedAt
+                    if (elapsed < 1200L) delay(1200L - elapsed)
+
+                    if (destination != null) startRoute = destination
+                }
+
+                LaunchedEffect(startRoute) {
+                    val route = startRoute ?: return@LaunchedEffect
+                    startRoute = null
+                    navController.navigate(route) {
+                        popUpTo(Routes.Splash) { inclusive = true }
+                    }
+                }
             }
 
             composable(Routes.Onboarding) {
@@ -79,20 +137,40 @@ fun NetbotApp(
             composable(Routes.Login) {
                 LoginScreen(
                     onBack = { navController.popBackStack() },
-                    onLogIn = { clearStackTo(Routes.Chat) },
+                    onLogIn = { email, password -> authViewModel.login(email, password) },
                     onForgotPassword = { navController.navigate(Routes.ForgotPassword) },
                     onCreateAccount = { navController.navigate(Routes.Register) },
                     onHelp = { demoToast(context) },
+                    isSubmitting = authState.isLoading,
+                    errorMessage = authState.error,
                 )
+
+                LaunchedEffect(authState.isSuccess) {
+                    if (authState.isSuccess) {
+                        authViewModel.consumeSuccess()
+                        clearStackTo(Routes.Chat)
+                    }
+                }
             }
 
             composable(Routes.Register) {
                 RegisterScreen(
                     onBack = { navController.popBackStack() },
-                    onCreateAccount = { clearStackTo(Routes.Chat) },
+                    onCreateAccount = { name, email, password ->
+                        authViewModel.register(name, email, password)
+                    },
                     onLogIn = { navController.navigate(Routes.Login) },
                     onHelp = { demoToast(context) },
+                    isSubmitting = authState.isLoading,
+                    errorMessage = authState.error,
                 )
+
+                LaunchedEffect(authState.isSuccess) {
+                    if (authState.isSuccess) {
+                        authViewModel.consumeSuccess()
+                        clearStackTo(Routes.Chat)
+                    }
+                }
             }
 
             composable(Routes.ForgotPassword) {
@@ -214,7 +292,10 @@ fun NetbotApp(
                     onSaveHistoryChange = appViewModel::setSaveChatHistory,
                     onLanguageChange = appViewModel::setLanguage,
                     onOpenNotifications = { navController.navigate(Routes.Notifications) },
-                    onLogOut = { clearStackTo(Routes.Login) },
+                    onLogOut = {
+                        scope.launch { container.sessionManager.clear() }
+                        clearStackTo(Routes.Login)
+                    },
                 )
             }
 

@@ -37,14 +37,16 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
-    onLogIn: () -> Unit,
+    onLogIn: (String, String) -> Unit,
     onForgotPassword: () -> Unit,
     onCreateAccount: () -> Unit,
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    isSubmitting: Boolean = false,
+    errorMessage: String? = null,
 ) {
-    var email by rememberSaveable { mutableStateOf("alex.morgan@example.com") }
-    var password by rememberSaveable { mutableStateOf("netbot12345") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     NetbotScreen(
@@ -125,11 +127,19 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(20.dp))
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
             NetbotButton(
-                text = "Log in",
-                onClick = onLogIn,
+                text = if (isSubmitting) "Memproses..." else "Log in",
+                onClick = { onLogIn(email, password) },
                 icon = NetbotIcons.ArrowRight,
-                enabled = email.isNotBlank() && password.isNotBlank(),
+                enabled = email.isNotBlank() && password.isNotBlank() && !isSubmitting,
             )
 
             Spacer(Modifier.height(20.dp))
