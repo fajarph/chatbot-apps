@@ -1,26 +1,28 @@
 package com.chatbotai.mobile.data
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import com.chatbotai.mobile.data.model.ChatOutcome
+import com.chatbotai.mobile.data.model.ChatReply
+import com.chatbotai.mobile.data.remote.ApiError
 import java.io.IOException
 
 /**
- * Placeholder assistant used until a real chat API is wired up. Answers are
- * emitted block by block so the UI can show the reply arriving.
+ * Placeholder assistant used until a real chat API is wired up.
  * Prompts containing "offline" fail on purpose to exercise the error state.
  */
 class MockChatRepository : ChatRepository {
 
-    override fun reply(prompt: String): Flow<String> = flow {
+    override suspend fun send(sessionId: Long?, prompt: String, clientMessageId: String): ChatOutcome {
         if (prompt.contains("offline", ignoreCase = true)) {
-            throw IOException("NETBOT unreachable")
+            return ChatOutcome.Failure(ApiError.Network(IOException("NETBOT unreachable")), sessionId)
         }
-        delay(200)
-        answerFor(prompt).split("\n\n").forEach { block ->
-            emit(block.trim() + "\n\n")
-            delay(380)
-        }
+        return ChatOutcome.Success(
+            sessionId = sessionId ?: 1L,
+            reply = ChatReply(
+                reply = answerFor(prompt),
+                source = "fallback",
+                sessionTitle = prompt.take(48),
+            ),
+        )
     }
 
     private fun answerFor(prompt: String): String {

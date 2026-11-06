@@ -1,11 +1,11 @@
 package com.chatbotai.mobile.data
 
-import kotlinx.coroutines.flow.Flow
+import com.chatbotai.mobile.data.model.ChatOutcome
 
 /**
- * Source of assistant replies. Swap the implementation for a real backend
- * adapter once the chat API exists; the UI only depends on this interface.
+ * Source of assistant replies. The UI depends only on this interface; the
+ * concrete implementation is chosen in [com.chatbotai.mobile.AppContainer].
  */
 interface ChatRepository {
-    fun reply(prompt: String): Flow<String>
+    suspend fun send(sessionId: Long?, prompt: String, clientMessageId: String): ChatOutcome
 }

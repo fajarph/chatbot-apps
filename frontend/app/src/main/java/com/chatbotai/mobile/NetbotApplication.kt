@@ -2,6 +2,8 @@ package com.chatbotai.mobile
 
 import android.app.Application
 import android.content.Context
+import com.chatbotai.mobile.data.ChatRepository
+import com.chatbotai.mobile.data.RemoteChatRepository
 import com.chatbotai.mobile.data.auth.AuthRepository
 import com.chatbotai.mobile.data.auth.SessionManager
 import com.chatbotai.mobile.data.auth.TokenStore
@@ -16,6 +18,7 @@ class AppContainer(context: Context) {
 
     private val apiClient = ApiClient(sessionManager)
     val authRepository = AuthRepository(apiClient.auth, sessionManager)
+    val chatRepository: ChatRepository = RemoteChatRepository(apiClient.chat)
 }
 
 class NetbotApplication : Application() {

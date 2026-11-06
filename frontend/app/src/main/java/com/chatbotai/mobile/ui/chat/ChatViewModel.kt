@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.chatbotai.mobile.data.ChatRepository
 import com.chatbotai.mobile.data.MockChatRepository
 import com.chatbotai.mobile.data.model.ChatMessage
+import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.Conversation
 import com.chatbotai.mobile.data.model.MessageRole
 import kotlinx.coroutines.CancellationException
@@ -109,35 +110,42 @@ class ChatViewModel(
 
         generationJob = viewModelScope.launch {
             try {
-                delay(1300)
-                _uiState.update {
-                    it.copy(
-                        isThinking = false,
-                        isGenerating = true,
-                        messages = it.messages + ChatMessage(
-                            id = replyId,
-                            role = MessageRole.Assistant,
-                            text = "",
-                            isStreaming = true,
-                        ),
-                    )
+                val outcome = repository.send(
+                    sessionId = null,
+                    prompt = prompt,
+                    clientMessageId = replyId,
+                )
+                when (outcome) {
+                    is ChatOutcome.Success -> _uiState.update { state ->
+                        state.copy(
+                            isThinking = false,
+                            messages = state.messages + ChatMessage(
+                                id = replyId,
+                                role = MessageRole.Assistant,
+                                text = outcome.reply.reply,
+                            ),
+                        )
+                    }
+                    is ChatOutcome.Failure -> _uiState.update { state ->
+                        state.copy(
+                            isThinking = false,
+                            messages = state.messages + ChatMessage(
+                                id = replyId,
+                                role = MessageRole.Assistant,
+                                text = "",
+                                failed = true,
+                            ),
+                        )
+                    }
                 }
-
-                val buffer = StringBuilder()
-                repository.reply(prompt).collect { chunk ->
-                    buffer.append(chunk)
-                    updateMessage(replyId) { it.copy(text = buffer.toString()) }
-                }
-                updateMessage(replyId) { it.copy(isStreaming = false) }
             } catch (cancelled: CancellationException) {
-                updateMessage(replyId) { it.copy(isStreaming = false) }
                 throw cancelled
             } catch (error: Exception) {
                 _uiState.update { state ->
                     state.copy(
                         messages = state.messages.map { message ->
                             if (message.id == replyId) {
-                                message.copy(isStreaming = false, failed = true, text = "")
+                                message.copy(failed = true, text = "")
                             } else {
                                 message
                             }
@@ -147,16 +155,6 @@ class ChatViewModel(
             } finally {
                 _uiState.update { it.copy(isGenerating = false, isThinking = false) }
             }
-        }
-    }
-
-    private fun updateMessage(id: String, transform: (ChatMessage) -> ChatMessage) {
-        _uiState.update { state ->
-            state.copy(
-                messages = state.messages.map { message ->
-                    if (message.id == id) transform(message) else message
-                },
-            )
         }
     }
 }
