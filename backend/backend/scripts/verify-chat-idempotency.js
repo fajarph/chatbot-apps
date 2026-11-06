@@ -1,13 +1,19 @@
 /**
  * Skrip verifikasi idempotency endpoint `POST /api/chat` (BE-07).
  *
- * Versi tahan Gemini-401: karena seluruh GEMINI_API_KEY di environment ini
- * mengembalikan 401 (sehingga POST /api/chat tak pernah menghasilkan reply
- * sukses), invariant idempotency diperiksa TANPA membutuhkan jawaban Gemini.
+ * Menjalankan 8 pemeriksaan berurutan, mencetak `PASS`/`SKIP`/`FAIL` per baris,
+ * lalu ringkasan `PASS n/m`. Setiap pemeriksaan tetap dijalankan walau ada yang
+ * gagal; exit code 1 bila minimal satu gagal (SKIP tidak menggagalkan, tetapi
+ * juga TIDAK dihitung sebagai PASS). Cleanup dijalankan di `finally`.
  *
- * Menjalankan 8 pemeriksaan berurutan, mencetak `PASS`/`FAIL` per baris, lalu
- * ringkasan `PASS n/m`. Setiap pemeriksaan tetap dijalankan walau ada yang gagal;
- * exit code 1 bila minimal satu gagal. Cleanup dijalankan di `finally`.
+ * Karena seluruh GEMINI_API_KEY di environment ini mengembalikan 401/503
+ * (sehingga POST /api/chat tak pernah menghasilkan reply sukses), invariant
+ * idempotency yang TIDAK bergantung pada Gemini (dedup baris user) tetap
+ * diperiksa penuh, sedangkan bagian yang butuh reply Gemini (response 200 +
+ * reply identik + baris bot) dilaporkan `SKIP (Gemini)` — bukan PASS diam-diam.
+ * Bila Gemini sehat dan ada response 200, asersi penuh ditegakkan: reply harus
+ * identik dan baris bot harus tepat 1; response 200 dengan reply berbeda tetap
+ * FAIL (SKIP tidak boleh menyembunyikan kegagalan nyata).
  *
  * Dipakai sebagai bukti "merah" di Task 3 lalu "hijau" di Task 4. Tidak menambah
  * dependency: hanya `fetch` bawaan Node 18+, `crypto` bawaan, dan `pool` project.
@@ -29,9 +35,13 @@ const MSG_2 = 'Apa itu alamat IP?';
 
 const results = [];
 
-function record(name, pass, detail) {
-  results.push({ name, pass, detail });
-  console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+// Kontrak endpoint memakai 502/503 untuk kegagalan model Gemini (lihat
+// geminiService: GeminiError 502/503). Ini satu-satunya sumber SKIP di skrip ini.
+const isGeminiFailure = (status) => status === 502 || status === 503;
+
+function record(status, name, detail) {
+  results.push({ status, name, detail });
+  console.log(`${status} ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
 async function api(path, { method = 'GET', token, body } = {}) {
@@ -68,9 +78,9 @@ async function countBySender(sessionId, clientMessageId, sender) {
 async function runCheck(name, fn) {
   try {
     const outcome = await fn();
-    record(name, outcome.pass, outcome.detail);
+    record(outcome.status, name, outcome.detail);
   } catch (err) {
-    record(name, false, `error: ${err.message}`);
+    record('FAIL', name, `error: ${err.message}`);
   }
 }
 
@@ -91,7 +101,7 @@ async function main() {
     await runCheck('1. login qaui@example.com', async () => {
       const { status, json } = await api('/api/auth/login', { method: 'POST', body: USER_A });
       token = json && json.token ? json.token : null;
-      return { pass: status === 200 && !!token, detail: `status=${status}` };
+      return { status: status === 200 && !!token ? 'PASS' : 'FAIL', detail: `status=${status}` };
     });
 
     // 2. Buat session baru
@@ -99,42 +109,103 @@ async function main() {
       const { status, json } = await api('/api/chats/new', { method: 'POST', token });
       sessionId = json && json.session ? json.session.id : null;
       sessionCreated = status === 201 && Number.isInteger(sessionId);
-      return { pass: sessionCreated, detail: `status=${status}, sessionId=${sessionId}` };
+      return {
+        status: sessionCreated ? 'PASS' : 'FAIL',
+        detail: `status=${status}, sessionId=${sessionId}`,
+      };
     });
 
-    // 3. Retry tidak menggandakan baris user (verify-1)
-    await runCheck('3. retry verify-1 tidak menggandakan user row → user:1', async () => {
-      if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+    // 3. Retry tidak menggandakan baris user; bila Gemini sehat, kedua response
+    //    harus 200 dengan reply identik dan {user:1, bot:1}.
+    await runCheck('3. retry verify-1: 2×200 + reply sama + user:1 bot:1', async () => {
+      if (!sessionCreated) return { status: 'FAIL', detail: 'session tidak tersedia' };
       const body = { session_id: sessionId, message: MSG_1, client_message_id: 'verify-1' };
-      await api('/api/chat', { method: 'POST', token, body });
-      await api('/api/chat', { method: 'POST', token, body });
+      const res1 = await api('/api/chat', { method: 'POST', token, body });
+      const res2 = await api('/api/chat', { method: 'POST', token, body });
       const user = await countBySender(sessionId, 'verify-1', 'user');
-      return { pass: user === 1, detail: `user=${user}` };
+      const bot = await countBySender(sessionId, 'verify-1', 'bot');
+      const statuses = [res1.status, res2.status];
+
+      // Invariant inti (tanpa butuh Gemini): baris user tidak boleh dobel.
+      if (user !== 1) {
+        return { status: 'FAIL', detail: `user=${user} (harus 1)` };
+      }
+
+      // Ada response 200 → verifikasi penuh ditegakkan (strict).
+      if (statuses.some((s) => s === 200)) {
+        const all200 = statuses.every((s) => s === 200);
+        const replyEqual =
+          res1.json?.reply != null && res1.json.reply === res2.json?.reply;
+        if (!all200 || !replyEqual || bot !== 1) {
+          return {
+            status: 'FAIL',
+            detail: `status=${statuses.join('/')}; replySama=${replyEqual}; user=${user}; bot=${bot} (harus bot=1)`,
+          };
+        }
+        return { status: 'PASS', detail: `user=${user}; bot=${bot}; replySama=true` };
+      }
+
+      // Tidak ada 200 dan ada kegagalan Gemini → bagian reply/bot tak bisa diverifikasi.
+      if (statuses.some(isGeminiFailure)) {
+        return {
+          status: 'SKIP',
+          detail: `Gemini (status=${statuses.join('/')}); user=${user} terverifikasi`,
+        };
+      }
+
+      return { status: 'FAIL', detail: `status tak terduga=${statuses.join('/')}` };
     });
 
-    // 4. Tiga request bersamaan tidak menggandakan (verify-2)
-    await runCheck('4. tiga POST bersamaan verify-2 → user:1 bot<=1', async () => {
-      if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+    // 4. Tiga request bersamaan tidak menggandakan; bila Gemini sehat, {user:1, bot:1}.
+    await runCheck('4. tiga POST bersamaan verify-2 → user:1 bot:1', async () => {
+      if (!sessionCreated) return { status: 'FAIL', detail: 'session tidak tersedia' };
       const body = { session_id: sessionId, message: MSG_2, client_message_id: 'verify-2' };
-      await Promise.all([
+      const responses = await Promise.all([
         api('/api/chat', { method: 'POST', token, body }),
         api('/api/chat', { method: 'POST', token, body }),
         api('/api/chat', { method: 'POST', token, body }),
       ]);
       const user = await countBySender(sessionId, 'verify-2', 'user');
       const bot = await countBySender(sessionId, 'verify-2', 'bot');
-      const pass = user === 1 && bot <= 1;
+      const statuses = responses.map((r) => r.status);
+
       // Bersihkan baris verify-2 sekarang (seperti diminta ruling).
       await pool.query(
         `DELETE FROM chat_messages WHERE session_id = $1 AND client_message_id = 'verify-2'`,
         [sessionId]
       );
-      return { pass, detail: `user=${user}, bot=${bot}` };
+
+      // Invariant inti (tanpa butuh Gemini): baris user tidak boleh dobel.
+      if (user !== 1) {
+        return { status: 'FAIL', detail: `user=${user} (harus 1)` };
+      }
+
+      // Ada response 200 → baris bot harus tepat 1 (bukan <= 1 yang bisa lolos kosong).
+      if (statuses.some((s) => s === 200)) {
+        const all200 = statuses.every((s) => s === 200);
+        if (!all200 || bot !== 1) {
+          return {
+            status: 'FAIL',
+            detail: `status=${statuses.join('/')}; user=${user}; bot=${bot} (harus bot=1)`,
+          };
+        }
+        return { status: 'PASS', detail: `user=${user}; bot=${bot}` };
+      }
+
+      // Tanpa 200, baris bot memang tidak terbentuk → bagian ini di-SKIP (Gemini).
+      if (statuses.some(isGeminiFailure)) {
+        return {
+          status: 'SKIP',
+          detail: `Gemini (status=${statuses.join('/')}); user=${user} terverifikasi`,
+        };
+      }
+
+      return { status: 'FAIL', detail: `status tak terduga=${statuses.join('/')}` };
     });
 
     // 5. Replay mengembalikan reply bot tersimpan tanpa memanggil Gemini (verify-1)
     await runCheck('5. replay verify-1 mengembalikan bot tersimpan tanpa Gemini', async () => {
-      if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+      if (!sessionCreated) return { status: 'FAIL', detail: 'session tidak tersedia' };
       // Bersihkan baris bot verify-1 yang mungkin ditinggalkan check 3 (Gemini sempat
       // sehat) supaya seed marker di bawah tidak berbenturan dengan unique index
       // uq_chat_messages_client_bot (session_id, client_message_id) WHERE sender='bot'.
@@ -155,15 +226,16 @@ async function main() {
       });
       const bot = await countBySender(sessionId, 'verify-1', 'bot');
       const replyMatches = res.json?.reply === marker;
+      const pass = res.status === 200 && replyMatches && bot === 1;
       return {
-        pass: res.status === 200 && replyMatches && bot === 1,
+        status: pass ? 'PASS' : 'FAIL',
         detail: `status=${res.status}; replyMatch=${replyMatches}; bot=${bot}`,
       };
     });
 
     // 6. client_message_id 65 karakter → harus 400
     await runCheck('6. client_message_id 65 karakter → 400', async () => {
-      if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+      if (!sessionCreated) return { status: 'FAIL', detail: 'session tidak tersedia' };
       const { status } = await api('/api/chat', {
         method: 'POST',
         token,
@@ -173,21 +245,21 @@ async function main() {
           client_message_id: 'x'.repeat(65),
         },
       });
-      return { pass: status === 400, detail: `status=${status}` };
+      return { status: status === 400 ? 'PASS' : 'FAIL', detail: `status=${status}` };
     });
 
     // 7. User lain tidak boleh memakai session user pertama → 404
     await runCheck('7. session milik user lain → 404', async () => {
       const login = await api('/api/auth/login', { method: 'POST', body: USER_B });
       otherToken = login.json && login.json.token ? login.json.token : null;
-      if (!otherToken) return { pass: false, detail: 'login qa.ui gagal' };
-      if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+      if (!otherToken) return { status: 'FAIL', detail: 'login qa.ui gagal' };
+      if (!sessionCreated) return { status: 'FAIL', detail: 'session tidak tersedia' };
       const { status } = await api('/api/chat', {
         method: 'POST',
         token: otherToken,
         body: { session_id: sessionId, message: 'tes', client_message_id: 'verify-x' },
       });
-      return { pass: status === 404, detail: `status=${status}` };
+      return { status: status === 404 ? 'PASS' : 'FAIL', detail: `status=${status}` };
     });
   } finally {
     // 8. Reset / cleanup: hapus pesan verify-* lalu hapus session (cascade pesan).
@@ -199,18 +271,28 @@ async function main() {
           [sessionId]
         );
         const del = await api(`/api/chats/${sessionId}`, { method: 'DELETE', token });
-        record('8. reset: hapus pesan + session', del.status === 200, `status=${del.status}`);
+        record(del.status === 200 ? 'PASS' : 'FAIL', '8. reset: hapus pesan + session', `status=${del.status}`);
       } else {
-        record('8. reset: hapus pesan + session', true, 'tidak ada session yang dibuat');
+        record('PASS', '8. reset: hapus pesan + session', 'tidak ada session yang dibuat');
       }
     } catch (err) {
-      record('8. reset: hapus pesan + session', false, `error: ${err.message}`);
+      record('FAIL', '8. reset: hapus pesan + session', `error: ${err.message}`);
     }
   }
 
-  const passed = results.filter((r) => r.pass).length;
-  console.log(`\nPASS ${passed}/${results.length}`);
-  process.exitCode = passed === results.length ? 0 : 1;
+  const passed = results.filter((r) => r.status === 'PASS').length;
+  const skipped = results.filter((r) => r.status === 'SKIP').length;
+  const failed = results.filter((r) => r.status === 'FAIL').length;
+  const total = results.length;
+
+  let summary = `PASS ${passed}/${total}`;
+  const notes = [];
+  if (skipped > 0) notes.push(`${skipped} skipped: Gemini`);
+  if (failed > 0) notes.push(`${failed} failed`);
+  if (notes.length > 0) summary += ` (${notes.join(', ')})`;
+  console.log(`\n${summary}`);
+
+  process.exitCode = failed === 0 ? 0 : 1;
 }
 
 main()
