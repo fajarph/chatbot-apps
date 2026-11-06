@@ -135,6 +135,14 @@ async function main() {
     // 5. Replay mengembalikan reply bot tersimpan tanpa memanggil Gemini (verify-1)
     await runCheck('5. replay verify-1 mengembalikan bot tersimpan tanpa Gemini', async () => {
       if (!sessionCreated) return { pass: false, detail: 'session tidak tersedia' };
+      // Bersihkan baris bot verify-1 yang mungkin ditinggalkan check 3 (Gemini sempat
+      // sehat) supaya seed marker di bawah tidak berbenturan dengan unique index
+      // uq_chat_messages_client_bot (session_id, client_message_id) WHERE sender='bot'.
+      await pool.query(
+        `DELETE FROM chat_messages
+          WHERE session_id = $1 AND client_message_id = 'verify-1' AND sender = 'bot'`,
+        [sessionId]
+      );
       await pool.query(
         `INSERT INTO chat_messages (session_id, sender, message, client_message_id)
          VALUES ($1, 'bot', $2, 'verify-1')`,
