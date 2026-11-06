@@ -39,10 +39,15 @@ fun UserMessageBubble(
     message: ChatMessage,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth()) {
-        Spacer(Modifier.weight(0.15f))
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            // Pesan user rata kanan; sisakan ruang di kiri agar tidak menempel
+            // ke avatar/label pesan asisten di atasnya.
+            .padding(start = 56.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
         Surface(
-            modifier = Modifier.weight(1f, fill = false),
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(
                 topStart = 16.dp,
