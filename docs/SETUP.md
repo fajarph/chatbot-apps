@@ -553,7 +553,7 @@ Repo `ui-ux-pro-max-skill` juga menyediakan skill lain (`design`, `brand`,
 ### 8.2 Memperbarui
 
 ```powershell
-skillshare update -g      # ambil versi terbaru dari sumber
+skillshare update ui-ux-pro-max -g   # ambil versi terbaru dari sumber
 skillshare sync
 ```
 

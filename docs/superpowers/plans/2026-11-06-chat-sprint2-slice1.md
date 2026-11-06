@@ -123,7 +123,7 @@ Expected: dua-duanya sukses tanpa error `column/index already exists`.
 - [ ] **Step 4: Verifikasi kolom dan index ada**
 
 ```powershell
-node -e "const p=require('./src/config/database');(async()=>{const c=await p.query(\"select column_name,character_maximum_length from information_schema.columns where table_name='chat_messages' and column_name='client_message_id'\");const i=await p.query(\"select indexname from pg_indexes where tablename='chat_messages' and indexname like 'uq_chat_messages_client%' order by 1\");console.log(c.rows,i.rows);await p.end()})()"
+node -e 'const p=require("./src/config/database");(async()=>{const c=await p.query("select column_name,character_maximum_length from information_schema.columns where table_name=$1 and column_name=$2",["chat_messages","client_message_id"]);const i=await p.query("select indexname from pg_indexes where tablename=$1 and indexname like $2 order by 1",["chat_messages","uq_chat_messages_client%"]);console.log(c.rows,i.rows);await p.end()})()'
 ```
 
 Expected: satu baris kolom dengan `character_maximum_length: 64`, dan dua index.
