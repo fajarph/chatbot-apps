@@ -143,13 +143,12 @@ class ChatViewModel(
             } catch (error: Exception) {
                 _uiState.update { state ->
                     state.copy(
-                        messages = state.messages.map { message ->
-                            if (message.id == replyId) {
-                                message.copy(failed = true, text = "")
-                            } else {
-                                message
-                            }
-                        },
+                        messages = state.messages + ChatMessage(
+                            id = replyId,
+                            role = MessageRole.Assistant,
+                            text = "",
+                            failed = true,
+                        ),
                     )
                 }
             } finally {
