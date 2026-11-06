@@ -41,7 +41,6 @@ import com.chatbotai.mobile.ui.theme.NetbotTheme
 @Composable
 fun NetbotApp(
     appViewModel: AppViewModel = viewModel(),
-    chatViewModel: ChatViewModel = viewModel(),
 ) {
     val settings by appViewModel.settings.collectAsStateWithLifecycle()
     val profile by appViewModel.profile.collectAsStateWithLifecycle()
@@ -53,6 +52,7 @@ fun NetbotApp(
         (context.applicationContext as NetbotApplication).container
     }
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
+    val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(container))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
