@@ -1,0 +1,47 @@
+digraph UC {
+  graph [rankdir=LR, splines=line, nodesep=0.18, ranksep=2.0, ordering=out, fontname="Segoe UI", bgcolor="white", pad=0.3, dpi=200];
+  node [fontname="Segoe UI", fontsize=11];
+  edge [color="#64748B", arrowsize=0.7];
+
+  M [label="Mahasiswa", shape=box, style="rounded,filled", fillcolor="#0F172A", fontcolor="white", width=1.0, height=0.45];
+  A [label="Admin", shape=box, style="rounded,filled", fillcolor="#0F172A", fontcolor="white", width=1.0, height=0.45];
+
+  subgraph cluster_sys {
+    label="NETBOT — Chatbot AI Jaringan Komputer";
+    labeljust="l"; fontsize=13; style="rounded,dashed"; color="#CBD5E1"; margin=22;
+
+    node [shape=ellipse, style="filled", fillcolor="#EEF2FF", color="#6366F1", penwidth=1.2, margin="0.22,0.10"];
+
+    { rank=same;
+      uc01 [label="Registrasi akun"];
+      uc02 [label="Login"];
+      uc03 [label="Logout"];
+      uc04 [label="Validasi sesi saat buka app"];
+      uc05 [label="Mulai sesi chat baru"];
+      uc06 [label="Kirim pertanyaan"];
+      uc07 [label="Lihat jawaban + sitasi slide"];
+      uc08 [label="Hentikan jawaban berjalan", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc09 [label="Ulangi jawaban gagal", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc10 [label="Lihat daftar sesi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc11 [label="Buka sesi lama", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc12 [label="Hapus sesi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc13 [label="Upload materi PDF/DOCX/PPTX", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc14 [label="Lihat daftar materi sesi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc15 [label="Lihat detail materi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc16 [label="Hapus materi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc17 [label="Lihat profil", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc18 [label="Edit profil", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc19 [label="Pengaturan aplikasi", style="filled,dashed", fillcolor="#F8FAFC", color="#94A3B8", fontcolor="#475569"];
+      uc20 [label="Upload RPS PDF", fillcolor="#FEF3C7", color="#D97706", fontcolor="#78350F"];
+      uc21 [label="Lihat RPS terbaru", fillcolor="#FEF3C7", color="#D97706", fontcolor="#78350F"];
+      uc22 [label="Rechunk materi", fillcolor="#FEF3C7", color="#D97706", fontcolor="#78350F"];
+    }
+  }
+
+  M -> {uc01 uc02 uc03 uc04 uc05 uc06 uc07 uc08 uc09 uc10 uc11 uc12 uc13 uc14 uc15 uc16 uc17 uc18 uc19};
+  A -> {uc02 uc20 uc21 uc22};
+
+  uc06 -> uc07 [style=dashed, label="include", fontsize=9, fontcolor="#64748B"];
+  uc05 -> uc06 [style=dashed, label="extend", fontsize=9, fontcolor="#64748B"];
+  uc11 -> uc10 [style=dashed, label="include", fontsize=9, fontcolor="#64748B"];
+}
