@@ -43,6 +43,15 @@ bagian 16.
   `-gpu swiftshader_indirect`; lebih nyaman uji di HP fisik.
 - Belum ada CI, test backend, linter.
 
+### Sprint 2 slice 1 (BE-07 + FE-06)
+
+- Skrip `scripts/verify-chat-idempotency.js` pemeriksaan 3 dan 4 **baru sebagian**:
+  selama seluruh `GEMINI_API_KEY` mengembalikan 401/503, asersi `reply` identik,
+  kedua response `200`, dan `{user:1, bot:1}` dilaporkan `SKIP (Gemini)` — hanya
+  dedup baris user (`user:1`) yang terverifikasi. Sebelum QA-03 boleh menyatakan
+  BE-07 "terverifikasi penuh", skrip harus dijalankan ulang hijau dengan kunci
+  Gemini yang sehat (tanpa `SKIP`), sehingga jalur replay + dedup bot ikut terbukti.
+
 ## Cara melanjutkan di mesin lokal
 
 ```powershell

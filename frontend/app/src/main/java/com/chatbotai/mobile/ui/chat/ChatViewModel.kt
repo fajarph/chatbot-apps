@@ -71,6 +71,10 @@ class ChatViewModel(
 
     fun retry() {
         val state = _uiState.value
+        // Jaga single-flight: dua tap cepat sebelum recomposition bisa membuat
+        // dua sesi terpisah dengan clientMessageId yang sama (indeks unik backend
+        // tidak bisa mencegah duplikasi lintas session_id).
+        if (state.isGenerating || state.isThinking || state.isOpening) return
         val lastUser = state.messages.lastOrNull { it.role == MessageRole.User } ?: return
         _uiState.update { current ->
             current.copy(messages = current.messages.filterNot { it.failed })
@@ -98,6 +102,7 @@ class ChatViewModel(
     fun openConversation(conversation: Conversation) {
         generationJob?.cancel()
         generationJob = null
+        clientIds.clear()
         _uiState.value = ChatUiState(
             isOpening = true,
             title = conversation.title,
@@ -154,6 +159,14 @@ class ChatViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                // Kegagalan tak terduga di luar apiCall: sessionId mungkin belum
+                // diketahui di jalur ini (outcome tidak sempat dikembalikan).
+                // Bubble gagal tetap ditampilkan supaya pengguna bisa retry.
+                android.util.Log.e(
+                    "ChatViewModel",
+                    "Gagal memproses balasan; sessionId mungkin belum diketahui.",
+                    error,
+                )
                 _uiState.update { state ->
                     state.copy(
                         messages = state.messages + ChatMessage(
