@@ -85,6 +85,15 @@ const sendMessage = async (req, res) => {
     return res.status(400).json({ message: 'session_id dan message wajib diisi' });
   }
 
+  const clientMessageIdRaw = req.body.client_message_id;
+  let clientMessageId = null;
+  if (clientMessageIdRaw !== null && clientMessageIdRaw !== undefined) {
+    clientMessageId = String(clientMessageIdRaw).trim();
+    if (clientMessageId.length < 1 || clientMessageId.length > 64) {
+      return res.status(400).json({ message: 'client_message_id tidak valid' });
+    }
+  }
+
   try {
     const sessionCheck = await pool.query(
       'SELECT * FROM chat_sessions WHERE id = $1 AND user_id = $2',
@@ -97,10 +106,34 @@ const sendMessage = async (req, res) => {
     const session = sessionCheck.rows[0];
     const trimmedMessage = message.trim();
 
-    await pool.query(
-      'INSERT INTO chat_messages (session_id, sender, message) VALUES ($1, $2, $3)',
-      [session_id, 'user', trimmedMessage]
+    const insertedUserResult = await pool.query(
+      `INSERT INTO chat_messages (session_id, sender, message, client_message_id)
+       VALUES ($1, 'user', $2, $3)
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [session_id, trimmedMessage, clientMessageId]
     );
+    const insertedUser = insertedUserResult.rows[0] ?? null;
+
+    // Cabang replay: pesan user sudah ada (retry). Kembalikan balasan bot tersimpan
+    // bila ada, tanpa memanggil generateAnswer; bila belum ada (percobaan sebelumnya
+    // gagal), lanjut pipeline dengan session yang sudah dibaca.
+    if (clientMessageId && !insertedUser) {
+      const botRow = await pool.query(
+        `SELECT message FROM chat_messages
+         WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
+         ORDER BY id LIMIT 1`,
+        [session_id, clientMessageId]
+      );
+      if (botRow.rows.length > 0) {
+        return res.json({
+          reply: botRow.rows[0].message,
+          source: 'fallback',
+          sessionTitle: session.title,
+          references: [],
+        });
+      }
+    }
 
     let sessionTitle = session.title;
 
@@ -166,13 +199,30 @@ const sendMessage = async (req, res) => {
       session_id
     );
 
-    await pool.query(
-      'INSERT INTO chat_messages (session_id, sender, message) VALUES ($1, $2, $3)',
-      [session_id, 'bot', botReply]
+    const insertedBotResult = await pool.query(
+      `INSERT INTO chat_messages (session_id, sender, message, client_message_id)
+       VALUES ($1, 'bot', $2, $3)
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [session_id, botReply, clientMessageId]
     );
 
+    let finalReply = botReply;
+    if (insertedBotResult.rows.length === 0 && clientMessageId) {
+      // Request kembar menang; baca balasan bot yang sudah tersimpan sebagai reply.
+      const storedBot = await pool.query(
+        `SELECT message FROM chat_messages
+         WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
+         ORDER BY id LIMIT 1`,
+        [session_id, clientMessageId]
+      );
+      if (storedBot.rows.length > 0) {
+        finalReply = storedBot.rows[0].message;
+      }
+    }
+
     res.json({
-      reply: botReply,
+      reply: finalReply,
       source,
       sessionTitle,
       ...(materialsUsed && { materialsUsed }),

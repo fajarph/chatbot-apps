@@ -61,6 +61,18 @@ const migrate = async () => {
       );
     `);
 
+    // Idempotensi POST /api/chat (BE-07): client_message_id nullable, unik per
+    // session + sender agar retry dengan id sama tidak membuat pesan ganda.
+    await client.query(`
+      ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS client_message_id VARCHAR(64);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_chat_messages_client_user
+        ON chat_messages (session_id, client_message_id)
+        WHERE client_message_id IS NOT NULL AND sender = 'user';
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_chat_messages_client_bot
+        ON chat_messages (session_id, client_message_id)
+        WHERE client_message_id IS NOT NULL AND sender = 'bot';
+    `);
+
     // Index untuk performa query
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_id ON chat_sessions(user_id);
