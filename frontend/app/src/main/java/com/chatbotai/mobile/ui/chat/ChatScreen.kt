@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chatbotai.mobile.data.model.Conversation
 import com.chatbotai.mobile.data.model.MessageRole
 import com.chatbotai.mobile.data.model.UserProfile
@@ -47,7 +46,7 @@ fun ChatScreen(
     onOpenSettings: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ChatViewModel = viewModel(),
+    viewModel: ChatViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
