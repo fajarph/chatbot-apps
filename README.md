@@ -73,6 +73,7 @@ backend/backend/   # Express API + migrasi + service RAG
 frontend/          # Android app (Compose)
 docs/SETUP.md      # setup development, environment, troubleshooting, deploy
 docs/NEON-DBEAVER.md  # database Neon (cloud) dan klien DBeaver
+docs/USER-DIAGRAM.md  # aktor, use case diagram, user journey
 PRD.md             # analisis kondisi, kontrak API, rencana kerja
 ```
 

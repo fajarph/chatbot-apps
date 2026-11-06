@@ -516,3 +516,82 @@ Catatan:
   Android.
 
 Dokumen ini diverifikasi terhadap kode repo per 4 November 2026.
+
+## 8. Skill agent (opsional, untuk tim)
+
+Skill agent dipasang **global** (bukan di repo) supaya otomatis aktif di semua
+proyek dan tidak ikut ter-commit. Pengelolanya [skillshare](https://github.com/runkids/skillshare),
+yang juga menjadi sumber panel *skillshare* di Herdr.
+
+| Hal | Lokasi |
+|---|---|
+| Sumber global (git repo) | `%APPDATA%\skillshare\skills` |
+| Target OpenCode (junction) | `%USERPROFILE%\.config\opencode\skills` |
+| Konfigurasi | `%APPDATA%\skillshare\config.yaml` |
+
+Skill yang sudah terpasang:
+
+- **ui-ux-pro-max** ([nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)) -
+  panduan desain UI/UX: 80 style, 192 palet, 74 pasangan font, 119 pedoman UX,
+  22 stack. Butuh Python 3 untuk script pencariannya (`scripts/search.py`,
+  sudah dicek dengan Python 3.11).
+
+### 8.1 Memasang skill lain
+
+```powershell
+skillshare install <url-repo> -g          # semua skill di repo
+skillshare install <url-repo> -g -s nama  # satu skill saja
+skillshare sync                           # tautkan ke target OpenCode
+skillshare list -g                        # verifikasi
+```
+
+Untuk satu skill di dalam repo, pakai URL subfolder, misalnya
+`https://github.com/owner/repo/tree/main/.claude/skills/nama-skill`.
+Repo `ui-ux-pro-max-skill` juga menyediakan skill lain (`design`, `brand`,
+`design-system`, `ui-styling`, `slides`, `banner-design`).
+
+### 8.2 Memperbarui
+
+```powershell
+skillshare update -g      # ambil versi terbaru dari sumber
+skillshare sync
+```
+
+Panel *skillshare* di Herdr menampilkan daftar skill, status sinkron, tombol
+**Install**, dan **Update**; sumbernya `skillshare list/diff/status --json`.
+
+### 8.3 Catatan Windows
+
+- CLI skillshare di mesin ini ada di `%USERPROFILE%\.local\bin\skillshare.exe`
+  (folder itu sudah masuk `PATH` yang dipakai mod skillshare).
+- Mod `mods/skillshare/main.js` di `%USERPROFILE%\.config\herdr-app` dipatch agar
+  folder sementara `mktemp -d` diterjemahkan lewat `cygpath -w`; tanpa patch,
+  `readTextFile` tidak bisa membaca path MSYS (`/tmp/...`) dan panel menunggu
+  15 menit lalu menampilkan "skillshare could not be read". Patch hilang jika mod
+  di-install ulang dari upstream.
+- `SKILL.md` milik ui-ux-pro-max memakai `${HOME}/.config/opencode/skills/ui-ux-pro-max`
+  sebagai akar script (aslinya `${CLAUDE_PLUGIN_ROOT}`), karena skill dipasang
+  global untuk OpenCode. Perubahan ini ikut hilang bila skill di-update.
+
+### 8.4 Superpowers (plugin OpenCode)
+
+[Superpowers](https://github.com/obra/superpowers) dipasang sebagai **plugin**
+OpenCode, bukan lewat skillshare, jadi ia tidak muncul di panel skillshare -
+skill-nya didaftarkan plugin saat runtime dan terlihat di `skill` tool.
+
+```powershell
+opencode plugin add "superpowers@git+https://github.com/obra/superpowers.git"
+opencode plugin list
+opencode plugin check     # cek update
+opencode plugin update    # ambil versi terbaru
+```
+
+Hasil: entri `"plugins": ["superpowers@git+..."]` di `~/.config/opencode/opencode.jsonc`
+dan paketnya di-cache di `~/.cache/opencode/npm/git-superpowers-*`. Versi terpasang
+saat ini `22f0b46` dan memuat 15 skill (brainstorming, systematic-debugging,
+test-driven-development, writing-plans, subagent-driven-development, dst).
+
+Kalau `opencode plugin add` gagal karena masalah git/cache di Windows, jalur
+cadangan dari dokumen upstream: `npm install superpowers@git+... --prefix
+"$HOME\.config\opencode"` lalu isi `plugins` dengan path absolut
+`C:\Users\<user>\.config\opencode\node_modules\superpowers`.
