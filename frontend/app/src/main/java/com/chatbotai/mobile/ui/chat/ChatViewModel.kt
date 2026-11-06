@@ -1,9 +1,12 @@
 package com.chatbotai.mobile.ui.chat
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.chatbotai.mobile.AppContainer
 import com.chatbotai.mobile.data.ChatRepository
-import com.chatbotai.mobile.data.MockChatRepository
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.Conversation
@@ -27,19 +30,21 @@ data class ChatUiState(
     val title: String = "New conversation",
     val meta: String = "Today",
     val draft: String = "",
+    val sessionId: Long? = null,
 ) {
     val isEmpty: Boolean get() = messages.isEmpty() && !isOpening
     val hasFailure: Boolean get() = messages.any { it.failed }
 }
 
 class ChatViewModel(
-    private val repository: ChatRepository = MockChatRepository(),
+    private val repository: ChatRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var generationJob: Job? = null
+    private val clientIds = mutableMapOf<String, String>()
 
     fun updateDraft(value: String) {
         _uiState.update { it.copy(draft = value) }
@@ -50,23 +55,27 @@ class ChatViewModel(
         val current = _uiState.value
         if (text.isEmpty() || current.isGenerating || current.isThinking || current.isOpening) return
 
+        val userMessage = ChatMessage(role = MessageRole.User, text = text)
+        val clientId = UUID.randomUUID().toString()
+        clientIds[userMessage.id] = clientId
+
         _uiState.update {
             it.copy(
-                messages = it.messages + ChatMessage(role = MessageRole.User, text = text),
+                messages = it.messages + userMessage,
                 draft = "",
                 title = if (it.messages.isEmpty()) text.take(48) else it.title,
             )
         }
-        requestReply(text)
+        requestReply(text, userMessage.id)
     }
 
     fun retry() {
         val state = _uiState.value
-        val lastPrompt = state.messages.lastOrNull { it.role == MessageRole.User }?.text ?: return
+        val lastUser = state.messages.lastOrNull { it.role == MessageRole.User } ?: return
         _uiState.update { current ->
             current.copy(messages = current.messages.filterNot { it.failed })
         }
-        requestReply(lastPrompt)
+        requestReply(lastUser.text, lastUser.id)
     }
 
     fun stopGenerating() {
@@ -82,6 +91,7 @@ class ChatViewModel(
     fun newChat() {
         generationJob?.cancel()
         generationJob = null
+        clientIds.clear()
         _uiState.value = ChatUiState()
     }
 
@@ -104,21 +114,23 @@ class ChatViewModel(
         }
     }
 
-    private fun requestReply(prompt: String) {
+    private fun requestReply(prompt: String, userMessageId: String) {
+        val clientId = clientIds[userMessageId] ?: return
         val replyId = UUID.randomUUID().toString()
         _uiState.update { it.copy(isThinking = true) }
 
         generationJob = viewModelScope.launch {
             try {
                 val outcome = repository.send(
-                    sessionId = null,
+                    sessionId = _uiState.value.sessionId,
                     prompt = prompt,
-                    clientMessageId = replyId,
+                    clientMessageId = clientId,
                 )
                 when (outcome) {
                     is ChatOutcome.Success -> _uiState.update { state ->
                         state.copy(
                             isThinking = false,
+                            sessionId = outcome.sessionId,
                             messages = state.messages + ChatMessage(
                                 id = replyId,
                                 role = MessageRole.Assistant,
@@ -129,6 +141,7 @@ class ChatViewModel(
                     is ChatOutcome.Failure -> _uiState.update { state ->
                         state.copy(
                             isThinking = false,
+                            sessionId = outcome.sessionId ?: state.sessionId,
                             messages = state.messages + ChatMessage(
                                 id = replyId,
                                 role = MessageRole.Assistant,
@@ -154,6 +167,12 @@ class ChatViewModel(
             } finally {
                 _uiState.update { it.copy(isGenerating = false, isThinking = false) }
             }
+        }
+    }
+
+    companion object {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ChatViewModel(container.chatRepository) }
         }
     }
 }
