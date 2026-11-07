@@ -104,9 +104,7 @@ fun SourceDisclosure(
                         references.forEach { reference ->
                             SourceRow(
                                 label = reference.materialTitle ?: "Materi",
-                                value = reference.displayLabel
-                                    ?: reference.materialTitle
-                                    ?: "Sumber materi tersedia",
+                                value = valueFor(reference),
                             )
                         }
                     }
@@ -121,14 +119,30 @@ private fun subtitleFor(references: List<MessageReference>): String {
     return first.displayLabel ?: first.materialTitle ?: "Sumber materi tersedia"
 }
 
+/**
+ * Baris sitasi yang ringkas: nomor slide kalau ada ("Slide 4–5"), kalau tidak
+ * pakai displayLabel dari backend.
+ */
+private fun valueFor(reference: MessageReference): String {
+    val slides = reference.slideNumbers
+    if (slides.isNotEmpty()) {
+        val sorted = slides.sorted()
+        val label = if (sorted.size > 1 && sorted.last() - sorted.first() == sorted.size - 1) {
+            "${sorted.first()}–${sorted.last()}"
+        } else {
+            sorted.joinToString(", ")
+        }
+        return "Slide $label"
+    }
+    return reference.displayLabel ?: reference.materialTitle ?: "Sumber materi tersedia"
+}
+
 @Composable
 private fun SourceRow(label: String, value: String) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(vertical = 8.dp),
     ) {
         Text(
             text = label,
@@ -139,6 +153,7 @@ private fun SourceRow(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }

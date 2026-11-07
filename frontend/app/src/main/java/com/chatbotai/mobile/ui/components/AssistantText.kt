@@ -103,12 +103,43 @@ private fun renderBlock(block: String, body: TextStyle) {
         return
     }
 
+    // Tabel markdown: jangan tampilkan pipa mentah. Header dipakai sebagai
+    // label kolom, tiap baris data jadi satu kalimat ringkas.
+    val tableRows = lines
+        .filter { it.trimStart().startsWith("|") }
+        .map { parseTableRow(it) }
+        .filter { row -> row.isNotEmpty() && !isSeparatorRow(row) }
+    if (tableRows.size >= 2) {
+        val header = tableRows.first()
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tableRows.drop(1).forEach { row ->
+                val label = row.firstOrNull().orEmpty()
+                val parts = row.drop(1).mapIndexedNotNull { index, cell ->
+                    if (cell.isBlank()) return@mapIndexedNotNull null
+                    val column = header.getOrNull(index + 1)?.takeIf { it.isNotBlank() }
+                    if (column != null) "$column: $cell" else cell
+                }
+                val text = if (parts.isEmpty()) label else "$label — ${parts.joinToString(" · ")}"
+                Text(text = inline(text), style = body, color = onBackground)
+            }
+        }
+        return
+    }
+
     Text(
         text = inline(block),
         style = body,
         color = onBackground,
     )
 }
+
+private val SeparatorCellRegex = Regex("^:?-{2,}:?$")
+
+private fun parseTableRow(line: String): List<String> =
+    line.trim().trim('|').split('|').map { it.trim() }
+
+private fun isSeparatorRow(cells: List<String>): Boolean =
+    cells.any { it.isNotBlank() } && cells.all { it.isBlank() || SeparatorCellRegex.matches(it) }
 
 /**
  * Mengubah `**bold**`, `*italic*` / `_italic_`, dan `code` menjadi span
