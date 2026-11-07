@@ -53,10 +53,6 @@ fun ChatScreen(
     val context = LocalContext.current
     var sidebarOpen by rememberSaveable { mutableStateOf(false) }
 
-    val notInDemo: () -> Unit = {
-        Toast.makeText(context, "Belum tersedia di demo ini.", Toast.LENGTH_SHORT).show()
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
         NetbotScreen(
             topBar = {
@@ -101,7 +97,6 @@ fun ChatScreen(
                                 Toast.makeText(context, "Pertanyaan disalin.", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        onUploadRps = notInDemo,
                     )
                 }
             }
@@ -164,7 +159,6 @@ private fun ConversationContent(
     onToggleSource: () -> Unit,
     onRetry: () -> Unit,
     onCopyQuestion: () -> Unit,
-    onUploadRps: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val lastLength = state.messages.lastOrNull()?.text?.length ?: 0
@@ -212,7 +206,6 @@ private fun ConversationContent(
                         message = message,
                         sourceExpanded = state.sourceExpanded,
                         onToggleSource = onToggleSource,
-                        onUploadRps = onUploadRps,
                     )
                 }
             }

@@ -2,9 +2,11 @@ package com.chatbotai.mobile.data
 
 import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.ChatReply
+import com.chatbotai.mobile.data.model.MessageReference
 import com.chatbotai.mobile.data.remote.ApiResult
 import com.chatbotai.mobile.data.remote.ChatApi
 import com.chatbotai.mobile.data.remote.ChatRequestDto
+import com.chatbotai.mobile.data.remote.ReferenceDto
 import com.chatbotai.mobile.data.remote.apiCall
 
 /**
@@ -33,8 +35,16 @@ class RemoteChatRepository(
                     reply = result.data.reply,
                     source = result.data.source,
                     sessionTitle = result.data.sessionTitle,
+                    materialsUsed = result.data.materialsUsed.orEmpty(),
+                    references = result.data.references.orEmpty().map { it.toModel() },
                 ),
             )
         }
     }
 }
+
+private fun ReferenceDto.toModel(): MessageReference = MessageReference(
+    materialTitle = materialTitle,
+    displayLabel = displayLabel,
+    slideNumbers = slideNumbers.orEmpty(),
+)

@@ -2,6 +2,7 @@ package com.chatbotai.mobile.data
 
 import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.ChatReply
+import com.chatbotai.mobile.data.model.MessageReference
 import com.chatbotai.mobile.data.remote.ApiError
 import java.io.IOException
 
@@ -21,8 +22,31 @@ class MockChatRepository : ChatRepository {
                 reply = answerFor(prompt),
                 source = "fallback",
                 sessionTitle = prompt.take(48),
+                references = referencesFor(prompt),
+                materialsUsed = referencesFor(prompt).mapNotNull { it.materialTitle },
             ),
         )
+    }
+
+    private fun referencesFor(prompt: String): List<MessageReference> {
+        val text = prompt.lowercase()
+        return when {
+            text.contains("subnet") -> listOf(
+                MessageReference(
+                    materialTitle = "Modul 3 - Subnetting",
+                    displayLabel = "Modul 3 - Subnetting — Slide 4–5",
+                    slideNumbers = listOf(4, 5),
+                ),
+            )
+            text.contains("tcp") || text.contains("udp") -> listOf(
+                MessageReference(
+                    materialTitle = "Modul 2 - TCP/IP",
+                    displayLabel = "Modul 2 - TCP/IP — Slide 7–9",
+                    slideNumbers = listOf(7, 8, 9),
+                ),
+            )
+            else -> emptyList()
+        }
     }
 
     private fun answerFor(prompt: String): String {

@@ -140,6 +140,9 @@ class ChatViewModel(
                                 id = replyId,
                                 role = MessageRole.Assistant,
                                 text = outcome.reply.reply,
+                                source = outcome.reply.source,
+                                references = outcome.reply.references,
+                                materialsUsed = outcome.reply.materialsUsed,
                             ),
                         )
                     }
