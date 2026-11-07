@@ -99,7 +99,6 @@ fun AssistantMessage(
     message: ChatMessage,
     sourceExpanded: Boolean,
     onToggleSource: () -> Unit,
-    onUploadRps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -109,9 +108,10 @@ fun AssistantMessage(
             modifier = Modifier.padding(top = 16.dp),
         )
         SourceDisclosure(
+            source = message.source,
+            references = message.references,
             expanded = sourceExpanded,
             onToggle = onToggleSource,
-            onUploadRps = onUploadRps,
             modifier = Modifier.padding(top = 16.dp),
         )
         ResponseActions(modifier = Modifier.padding(top = 14.dp))

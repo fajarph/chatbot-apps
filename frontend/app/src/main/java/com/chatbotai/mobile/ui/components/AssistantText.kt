@@ -2,19 +2,29 @@ package com.chatbotai.mobile.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val HeadingRegex = Regex("^(#{1,3})[ \t]+")
+private val HorizontalRuleRegex = Regex("^-{2,}$")
+
 /**
- * Renders the small markup the mock assistant replies use:
- * "## " for a heading, "> " for muted context, "**Term**" + newline for a
- * definition pair, blank lines between blocks.
+ * Renderer markdown ringan untuk balasan asisten. Mendukung heading (#/##/###),
+ * bullet (* / -), blockquote (> ), garis pemisah (---), serta format inline
+ * **bold**, *italic* / _italic_, dan `code` — tanpa library tambahan.
  */
 @Composable
 fun AssistantText(
@@ -26,61 +36,132 @@ fun AssistantText(
         lineHeight = 23.sp,
     )
     val blocks = remember(text) {
-        text.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
+        text.split(Regex("\\n[ \t]*\\n"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         blocks.forEach { block ->
             when {
-                block.startsWith("## ") -> {
-                    val lines = block.removePrefix("## ").split("\n", limit = 2)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = lines[0].trim(),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 19.sp,
-                                lineHeight = 28.5.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        if (lines.size > 1 && lines[1].isNotBlank()) {
-                            Text(
-                                text = lines[1].trim(),
-                                style = body,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                    }
+                HorizontalRuleRegex.matches(block) -> {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 }
 
-                block.startsWith("> ") -> Text(
-                    text = block.removePrefix("> "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                else -> renderBlock(block, body)
+            }
+        }
+    }
+}
 
-                block.startsWith("**") && block.contains("\n") -> {
-                    val parts = block.split("\n", limit = 2)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = parts[0].trim().trim('*'),
-                            style = body.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = parts[1].trim(),
-                            style = body,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+@Composable
+private fun renderBlock(block: String, body: TextStyle) {
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-                else -> Text(
-                    text = block,
+    val heading = HeadingRegex.find(block)
+    if (heading != null) {
+        val level = heading.groupValues[1].length
+        val content = block.removeRange(heading.range).trim()
+        val (fontSize, lineHeight) = when (level) {
+            1 -> 22.sp to 28.sp
+            2 -> 19.sp to 26.sp
+            else -> 17.sp to 23.sp
+        }
+        Text(
+            text = inline(content),
+            style = body.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize,
+                lineHeight = lineHeight,
+            ),
+            color = onBackground,
+        )
+        return
+    }
+
+    val lines = block.lines()
+    if (lines.isNotEmpty() && lines.all { it.startsWith("* ") || it.startsWith("- ") }) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            lines.forEach { line ->
+                Text(
+                    text = inline("• " + line.removePrefix("* ").removePrefix("- ")),
                     style = body,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = onBackground,
                 )
+            }
+        }
+        return
+    }
+
+    if (lines.all { it.startsWith("> ") }) {
+        Text(
+            text = inline(lines.joinToString("\n") { it.removePrefix("> ") }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted,
+        )
+        return
+    }
+
+    Text(
+        text = inline(block),
+        style = body,
+        color = onBackground,
+    )
+}
+
+/**
+ * Mengubah `**bold**`, `*italic*` / `_italic_`, dan `code` menjadi span
+ * ber-anotasi. Urutan penting: `**` diperiksa lebih dulu agar tidak keliru
+ * terbaca sebagai dua `*italic*`.
+ */
+private fun inline(text: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < text.length) {
+        when {
+            text.startsWith("**", i) -> {
+                val end = text.indexOf("**", startIndex = i + 2)
+                if (end > i + 1) {
+                    val start = length
+                    append(text.substring(i + 2, end))
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
+                    i = end + 2
+                } else {
+                    append("*")
+                    i++
+                }
+            }
+
+            text[i] == '`' -> {
+                val end = text.indexOf('`', startIndex = i + 1)
+                if (end > i + 1) {
+                    val start = length
+                    append(text.substring(i + 1, end))
+                    addStyle(SpanStyle(fontFamily = FontFamily.Monospace), start, length)
+                    i = end + 1
+                } else {
+                    append("`")
+                    i++
+                }
+            }
+
+            text[i] == '*' || text[i] == '_' -> {
+                val marker = text[i]
+                val end = text.indexOf(marker, startIndex = i + 1)
+                if (end > i + 1) {
+                    val start = length
+                    append(text.substring(i + 1, end))
+                    addStyle(SpanStyle(fontStyle = FontStyle.Italic), start, length)
+                    i = end + 1
+                } else {
+                    append(marker)
+                    i++
+                }
+            }
+
+            else -> {
+                append(text[i])
+                i++
             }
         }
     }

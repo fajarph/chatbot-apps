@@ -10,4 +10,7 @@ data class ChatMessage(
     val text: String,
     val isStreaming: Boolean = false,
     val failed: Boolean = false,
+    val source: String? = null,
+    val references: List<MessageReference> = emptyList(),
+    val materialsUsed: List<String> = emptyList(),
 )

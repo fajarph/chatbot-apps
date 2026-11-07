@@ -24,14 +24,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.chatbotai.mobile.data.model.MessageReference
 import com.chatbotai.mobile.ui.icons.NetbotIcons
 
 @Composable
 fun SourceDisclosure(
+    source: String?,
+    references: List<MessageReference>,
     expanded: Boolean,
     onToggle: () -> Unit,
-    onUploadRps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -55,9 +58,9 @@ fun SourceDisclosure(
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "View RPS Source",
+                    text = "Sumber materi",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        fontWeight = FontWeight.Medium,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier
@@ -75,9 +78,9 @@ fun SourceDisclosure(
             }
 
             Text(
-                text = "Source unavailable · No RPS uploaded",
+                text = subtitleFor(references),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+                    fontWeight = FontWeight.Normal,
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 43.dp, end = 14.dp, bottom = 14.dp),
@@ -90,25 +93,32 @@ fun SourceDisclosure(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    SourceRow("Course", "Unavailable")
-                    SourceRow("Topic", "Unavailable")
-                    SourceRow("Meeting", "Unavailable")
-                    Text(
-                        text = "Connect a real RPS to see matched source details after the upload is verified.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
-                    )
-                    NetbotButton(
-                        text = "Upload RPS",
-                        onClick = onUploadRps,
-                        icon = NetbotIcons.Upload,
-                        modifier = Modifier.padding(bottom = 14.dp),
-                    )
+                    if (references.isEmpty()) {
+                        Text(
+                            text = "Jawaban ini tidak memakai materi kuliah.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+                        )
+                    } else {
+                        references.forEach { reference ->
+                            SourceRow(
+                                label = reference.materialTitle ?: "Materi",
+                                value = reference.displayLabel
+                                    ?: reference.materialTitle
+                                    ?: "Sumber materi tersedia",
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+private fun subtitleFor(references: List<MessageReference>): String {
+    val first = references.firstOrNull() ?: return "Jawaban umum · tanpa materi"
+    return first.displayLabel ?: first.materialTitle ?: "Sumber materi tersedia"
 }
 
 @Composable
