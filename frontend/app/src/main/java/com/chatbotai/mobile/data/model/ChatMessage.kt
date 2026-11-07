@@ -9,8 +9,10 @@ data class ChatMessage(
     val role: MessageRole,
     val text: String,
     val isStreaming: Boolean = false,
-    val failed: Boolean = false,
+    val failure: ChatFailure? = null,
     val source: String? = null,
     val references: List<MessageReference> = emptyList(),
     val materialsUsed: List<String> = emptyList(),
-)
+) {
+    val failed: Boolean get() = failure != null
+}

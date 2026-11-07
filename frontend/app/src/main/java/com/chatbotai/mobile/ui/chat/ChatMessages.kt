@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chatbotai.mobile.data.model.ChatFailure
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.ui.components.AssistantText
 import com.chatbotai.mobile.ui.components.NetbotButton
@@ -174,10 +175,47 @@ fun ThinkingBlock(modifier: Modifier = Modifier) {
 
 @Composable
 fun ChatErrorCard(
-    onRetry: () -> Unit,
+    failure: ChatFailure,
+    onRetry: (() -> Unit)?,
     onCopyQuestion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val title: String
+    val body: String
+    val buttonText: String?
+    when (failure) {
+        ChatFailure.Offline -> {
+            title = "Tidak dapat terhubung"
+            body = "Periksa koneksi internetmu, lalu coba lagi."
+            buttonText = "Coba lagi"
+        }
+        ChatFailure.ServerBusy -> {
+            title = "AI sedang sibuk"
+            body = "Kuota model sedang penuh. Coba lagi beberapa saat."
+            buttonText = "Coba lagi"
+        }
+        ChatFailure.SessionMissing -> {
+            title = "Percakapan tidak ditemukan"
+            body = "Kami akan membuat percakapan baru saat kamu mencoba lagi."
+            buttonText = "Mulai lagi"
+        }
+        ChatFailure.Unauthorized -> {
+            title = "Sesi berakhir"
+            body = "Silakan login kembali untuk melanjutkan."
+            buttonText = null
+        }
+        ChatFailure.Cancelled -> {
+            title = "Dihentikan"
+            body = "Jawaban dihentikan. Kamu bisa melanjutkan kapan saja."
+            buttonText = "Lanjutkan"
+        }
+        is ChatFailure.Other -> {
+            title = "Terjadi kesalahan"
+            body = failure.detail?.takeIf { it.isNotBlank() } ?: "Coba lagi sebentar lagi."
+            buttonText = "Coba lagi"
+        }
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -193,7 +231,7 @@ fun ChatErrorCard(
                     tint = MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    text = "A small interruption.",
+                    text = title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 19.sp,
@@ -204,23 +242,19 @@ fun ChatErrorCard(
                 )
             }
             Text(
-                text = "We couldn't reach NETBOT. Check your connection and try again.",
+                text = body,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 14.dp),
             )
-            Text(
-                text = "Your question is still here. No need to retype it.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 14.dp),
-            )
-            NetbotButton(
-                text = "Try again",
-                onClick = onRetry,
-                icon = NetbotIcons.RotateCcw,
-                modifier = Modifier.padding(top = 18.dp),
-            )
+            if (onRetry != null && buttonText != null) {
+                NetbotButton(
+                    text = buttonText,
+                    onClick = onRetry,
+                    icon = NetbotIcons.RotateCcw,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+            }
             Text(
                 text = "Copy my question",
                 style = MaterialTheme.typography.bodyLarge,
