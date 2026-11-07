@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chatbotai.mobile.data.model.Conversation
+import com.chatbotai.mobile.data.model.ChatFailure
 import com.chatbotai.mobile.data.model.MessageRole
 import com.chatbotai.mobile.data.model.UserProfile
 import com.chatbotai.mobile.ui.components.NetbotComposer
@@ -111,7 +112,7 @@ fun ChatScreen(
                     onValueChange = viewModel::updateDraft,
                     onSend = { viewModel.send(state.draft) },
                     onStop = viewModel::stopGenerating,
-                    isGenerating = state.isGenerating || state.isThinking,
+                    isGenerating = state.isThinking,
                 )
             }
         }
@@ -194,9 +195,11 @@ private fun ConversationContent(
                 key = { index -> state.messages[index].id },
             ) { index ->
                 val message = state.messages[index]
+                val failure = message.failure
                 when {
-                    message.failed -> ChatErrorCard(
-                        onRetry = onRetry,
+                    failure != null -> ChatErrorCard(
+                        failure = failure,
+                        onRetry = if (failure is ChatFailure.Unauthorized) null else onRetry,
                         onCopyQuestion = onCopyQuestion,
                     )
 

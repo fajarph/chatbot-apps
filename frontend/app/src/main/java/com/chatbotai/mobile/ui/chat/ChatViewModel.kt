@@ -7,13 +7,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.chatbotai.mobile.AppContainer
 import com.chatbotai.mobile.data.ChatRepository
+import com.chatbotai.mobile.data.model.ChatFailure
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.Conversation
 import com.chatbotai.mobile.data.model.MessageRole
+import com.chatbotai.mobile.data.model.toChatFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,6 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val isOpening: Boolean = false,
     val isThinking: Boolean = false,
-    val isGenerating: Boolean = false,
     val sourceExpanded: Boolean = false,
     val title: String = "New conversation",
     val meta: String = "Today",
@@ -53,7 +53,7 @@ class ChatViewModel(
     fun send(prompt: String) {
         val text = prompt.trim()
         val current = _uiState.value
-        if (text.isEmpty() || current.isGenerating || current.isThinking || current.isOpening) return
+        if (text.isEmpty() || current.isThinking || current.isOpening) return
 
         val userMessage = ChatMessage(role = MessageRole.User, text = text)
         val clientId = UUID.randomUUID().toString()
@@ -74,7 +74,10 @@ class ChatViewModel(
         // Jaga single-flight: dua tap cepat sebelum recomposition bisa membuat
         // dua sesi terpisah dengan clientMessageId yang sama (indeks unik backend
         // tidak bisa mencegah duplikasi lintas session_id).
-        if (state.isGenerating || state.isThinking || state.isOpening) return
+        if (state.isThinking || state.isOpening) return
+        val lastFailure = state.messages.lastOrNull { it.failed }?.failure
+        // 401 harus diarahkan ke login; jangan tawarkan retry yang pasti gagal lagi.
+        if (lastFailure is ChatFailure.Unauthorized) return
         val lastUser = state.messages.lastOrNull { it.role == MessageRole.User } ?: return
         _uiState.update { current ->
             current.copy(messages = current.messages.filterNot { it.failed })
@@ -83,9 +86,21 @@ class ChatViewModel(
     }
 
     fun stopGenerating() {
+        // Aman saat tidak ada request yang berjalan: jangan menambah bubble
+        // "dihentikan" ke percakapan yang sedang diam.
+        if (!_uiState.value.isThinking) return
         generationJob?.cancel()
         generationJob = null
-        _uiState.update { it.copy(isGenerating = false, isThinking = false) }
+        _uiState.update { state ->
+            state.copy(
+                isThinking = false,
+                messages = state.messages + ChatMessage(
+                    role = MessageRole.Assistant,
+                    text = "",
+                    failure = ChatFailure.Cancelled,
+                ),
+            )
+        }
     }
 
     fun toggleSource() {
@@ -109,7 +124,6 @@ class ChatViewModel(
             meta = conversation.group,
         )
         generationJob = viewModelScope.launch {
-            delay(900)
             _uiState.update {
                 it.copy(
                     isOpening = false,
@@ -146,17 +160,26 @@ class ChatViewModel(
                             ),
                         )
                     }
-                    is ChatOutcome.Failure -> _uiState.update { state ->
-                        state.copy(
-                            isThinking = false,
-                            sessionId = outcome.sessionId ?: state.sessionId,
-                            messages = state.messages + ChatMessage(
-                                id = replyId,
-                                role = MessageRole.Assistant,
-                                text = "",
-                                failed = true,
-                            ),
-                        )
+                    is ChatOutcome.Failure -> {
+                        val failure = outcome.error.toChatFailure()
+                        _uiState.update { state ->
+                            state.copy(
+                                isThinking = false,
+                                // 404 berarti sesi sudah tidak dikenal; kosongkan
+                                // sessionId supaya retry membuat sesi baru.
+                                sessionId = if (failure is ChatFailure.SessionMissing) {
+                                    null
+                                } else {
+                                    outcome.sessionId ?: state.sessionId
+                                },
+                                messages = state.messages + ChatMessage(
+                                    id = replyId,
+                                    role = MessageRole.Assistant,
+                                    text = "",
+                                    failure = failure,
+                                ),
+                            )
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -176,12 +199,12 @@ class ChatViewModel(
                             id = replyId,
                             role = MessageRole.Assistant,
                             text = "",
-                            failed = true,
+                            failure = ChatFailure.Other(error.message),
                         ),
                     )
                 }
             } finally {
-                _uiState.update { it.copy(isGenerating = false, isThinking = false) }
+                _uiState.update { it.copy(isThinking = false) }
             }
         }
     }
