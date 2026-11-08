@@ -87,5 +87,29 @@ Manual (perangkat/emulator, backend jalan + `adb reverse tcp:5000 tcp:5000`):
     pada `deleteSession`).
 - Label grup/jam diuji di JVM: pola `yyyy-MM-dd'T'HH:mm:ss.SSSXXX` dan varian tanpa
   milidetik sama-sama mem-parse `2026-11-07T03:04:02.624Z` (hasil 10:04 WIB).
-- Uji manual aplikasi pada perangkat (daftar 1–5 di atas) **belum** dijalankan pada
-  sesi ini; itu bagian dari QA-03.
+
+### Hasil uji di HP (8 November 2026)
+
+Redmi Note 11 (Android 13), backend lokal port 5001, diuji lewat `adb reverse` dan
+lewat Wi-Fi `http://192.168.0.102:5001` tanpa reverse.
+
+- **FE-10** — sidebar “RECENT” menampilkan 3 sesi teratas `GET /api/chats` milik user
+  yang login, urut `updated_at DESC`; layar History menampilkan semua sesi dengan grup
+  `YESTERDAY` + jam lokal (10:33 / 10:24 / 10:18 / 06:58) dan tombol hapus per baris.
+- **FE-11** — membuka sesi memanggil `GET /api/chats/:id` → 200 dan menampilkan pesan
+  asli urut; panel sitasi **tidak** muncul untuk pesan riwayat.
+- **FE-12** — `DELETE /api/chats/27` → 200, DB 4 → 3 sesi, baris langsung hilang.
+- Menghapus sesi yang sedang terbuka → chat kembali ke ruang kosong (`sessionId` bersih).
+- Membuka sesi yang sudah dihapus di server → `GET /api/chats/26` 404, muncul
+  pemberitahuan “Percakapan tidak ditemukan. Mungkin sudah dihapus.”, chat kosong, dan
+  pesan berikutnya membuat sesi baru (`POST /api/chats/new` 201) — bukan 404 berulang.
+- Regresi chat (FE-06..FE-09) tetap jalan: sesi lazy 201 → `POST /api/chat` 200,
+  kartu error saat backend mati (token tidak dihapus), retry tanpa duplikasi baris user,
+  dan tombol stop menghasilkan status “Dihentikan”.
+
+### Perbaikan yang lahir dari uji ini
+
+Kegagalan `openSession` terjadi **setelah** navigasi ke layar Chat, sehingga
+`historyError` tidak terlihat (banner hanya ada di layar History). Ditambahkan
+`ChatNotice` di `ChatScreen` yang menampilkan `historyError` saat percakapan kosong,
+lengkap dengan tombol “Tutup”.
