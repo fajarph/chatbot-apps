@@ -10,9 +10,12 @@ import com.chatbotai.mobile.data.ChatRepository
 import com.chatbotai.mobile.data.model.ChatFailure
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.data.model.ChatOutcome
-import com.chatbotai.mobile.data.model.Conversation
+import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.data.model.MessageRole
+import com.chatbotai.mobile.data.model.currentSessionLabels
 import com.chatbotai.mobile.data.model.toChatFailure
+import com.chatbotai.mobile.data.remote.ApiError
+import com.chatbotai.mobile.data.remote.ApiResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,13 @@ data class ChatUiState(
     val meta: String = "Today",
     val draft: String = "",
     val sessionId: Long? = null,
+    /** Riwayat sesi dari `GET /api/chats`; dipakai sidebar dan layar riwayat. */
+    val sessions: List<ChatSession> = emptyList(),
+    val isLoadingSessions: Boolean = false,
+    /** Sesi yang sedang dihapus; UI menonaktifkan tombolnya selama proses. */
+    val deletingSessionId: Long? = null,
+    /** Kegagalan memuat/menghapus riwayat, ditampilkan sebagai banner di layar riwayat. */
+    val historyError: String? = null,
 ) {
     val isEmpty: Boolean get() = messages.isEmpty() && !isOpening
     val hasFailure: Boolean get() = messages.any { it.failed }
@@ -44,6 +54,7 @@ class ChatViewModel(
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var generationJob: Job? = null
+    private var historyJob: Job? = null
     private val clientIds = mutableMapOf<String, String>()
 
     fun updateDraft(value: String) {
@@ -111,25 +122,107 @@ class ChatViewModel(
         generationJob?.cancel()
         generationJob = null
         clientIds.clear()
-        _uiState.value = ChatUiState()
+        // Daftar sesi tetap: sidebar dan layar riwayat tidak ikut kosong.
+        _uiState.update { state -> ChatUiState(sessions = state.sessions) }
     }
 
-    fun openConversation(conversation: Conversation) {
+    /** Memuat ulang daftar sesi dari backend (`GET /api/chats`). */
+    fun refreshSessions() {
+        if (historyJob?.isActive == true) return
+        _uiState.update { it.copy(isLoadingSessions = true, historyError = null) }
+        historyJob = viewModelScope.launch {
+            when (val result = repository.sessions()) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(isLoadingSessions = false, sessions = result.data)
+                }
+                is ApiResult.Failure -> _uiState.update {
+                    it.copy(isLoadingSessions = false, historyError = result.error.message)
+                }
+            }
+        }
+    }
+
+    /** Membuka sesi lama: pesan diambil dari backend, bukan dari mock. */
+    fun openSession(session: ChatSession) {
         generationJob?.cancel()
         generationJob = null
         clientIds.clear()
-        _uiState.value = ChatUiState(
-            isOpening = true,
-            title = conversation.title,
-            meta = conversation.group,
-        )
+
+        val meta = listOf(session.group, session.time)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+
+        _uiState.update { state ->
+            ChatUiState(
+                isOpening = true,
+                title = session.title,
+                meta = meta.ifBlank { "Today" },
+                sessionId = session.id,
+                sessions = state.sessions,
+            )
+        }
+
         generationJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isOpening = false,
-                    messages = conversation.thread,
-                )
+            when (val result = repository.messages(session.id)) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(isOpening = false, messages = result.data)
+                }
+                is ApiResult.Failure -> _uiState.update { state ->
+                    // Sesi hilang di server (mis. dihapus dari perangkat lain):
+                    // kembali ke ruang kosong supaya pesan berikutnya membuat sesi
+                    // baru, bukan menabrak 404 berulang.
+                    ChatUiState(
+                        sessions = if (result.error is ApiError.NotFound) {
+                            state.sessions.filterNot { it.id == session.id }
+                        } else {
+                            state.sessions
+                        },
+                        historyError = if (result.error is ApiError.NotFound) {
+                            "Percakapan tidak ditemukan. Mungkin sudah dihapus."
+                        } else {
+                            result.error.message
+                        },
+                    )
+                }
             }
+        }
+    }
+
+    /** Menghapus sesi (`DELETE /api/chats/:id`); `404` dianggap sudah terhapus. */
+    fun deleteSession(sessionId: Long) {
+        if (_uiState.value.deletingSessionId != null) return
+        _uiState.update { it.copy(deletingSessionId = sessionId, historyError = null) }
+        viewModelScope.launch {
+            when (val result = repository.deleteSession(sessionId)) {
+                is ApiResult.Success -> _uiState.update { dropSession(it, sessionId) }
+                is ApiResult.Failure -> _uiState.update { state ->
+                    if (result.error is ApiError.NotFound) {
+                        // Sudah tidak ada di server: hilangkan dari daftar lokal.
+                        dropSession(state, sessionId)
+                    } else {
+                        state.copy(
+                            deletingSessionId = null,
+                            historyError = result.error.message,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun clearHistoryError() {
+        if (_uiState.value.historyError != null) {
+            _uiState.update { it.copy(historyError = null) }
+        }
+    }
+
+    /** Buang satu sesi dari daftar; bila sesi itu sedang terbuka, mulai ruang baru. */
+    private fun dropSession(state: ChatUiState, sessionId: Long): ChatUiState {
+        val remaining = state.sessions.filterNot { it.id == sessionId }
+        return if (state.sessionId == sessionId) {
+            ChatUiState(sessions = remaining)
+        } else {
+            state.copy(sessions = remaining, deletingSessionId = null, historyError = null)
         }
     }
 
@@ -150,6 +243,17 @@ class ChatViewModel(
                         state.copy(
                             isThinking = false,
                             sessionId = outcome.sessionId,
+                            // Judul final datang dari backend (maks. 50 karakter
+                            // + "..."), bukan tebakan dari teks lokal.
+                            title = outcome.reply.sessionTitle
+                                ?.takeIf { it.isNotBlank() }
+                                ?: state.title,
+                            // Sidebar langsung benar tanpa menunggu refresh lagi.
+                            sessions = mergeSession(
+                                sessions = state.sessions,
+                                sessionId = outcome.sessionId,
+                                title = outcome.reply.sessionTitle,
+                            ),
                             messages = state.messages + ChatMessage(
                                 id = replyId,
                                 role = MessageRole.Assistant,
@@ -207,6 +311,27 @@ class ChatViewModel(
                 _uiState.update { it.copy(isThinking = false) }
             }
         }
+    }
+
+    /**
+     * Menaruh sesi yang baru dipakai di urutan teratas daftar riwayat. Judul
+     * mengikuti backend; bila backend tidak mengirim judul, pakai judul lokal
+     * yang sudah ada agar baris tidak berubah sendiri.
+     */
+    private fun mergeSession(
+        sessions: List<ChatSession>,
+        sessionId: Long,
+        title: String?,
+    ): List<ChatSession> {
+        val existing = sessions.firstOrNull { it.id == sessionId }
+        val (group, time) = currentSessionLabels()
+        val merged = ChatSession(
+            id = sessionId,
+            title = title?.takeIf { it.isNotBlank() } ?: existing?.title ?: "Chat Baru",
+            group = group,
+            time = time,
+        )
+        return listOf(merged) + sessions.filterNot { it.id == sessionId }
     }
 
     companion object {

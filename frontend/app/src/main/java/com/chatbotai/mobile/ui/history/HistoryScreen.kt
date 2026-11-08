@@ -1,9 +1,7 @@
 package com.chatbotai.mobile.ui.history
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,18 +14,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.chatbotai.mobile.data.model.Conversation
+import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.ui.components.NetbotButton
 import com.chatbotai.mobile.ui.components.NetbotDivider
 import com.chatbotai.mobile.ui.components.NetbotScreen
@@ -36,15 +41,28 @@ import com.chatbotai.mobile.ui.components.PageHeader
 import com.chatbotai.mobile.ui.components.SectionLabel
 import com.chatbotai.mobile.ui.icons.NetbotIcons
 
+/**
+ * Riwayat chat dari backend (`GET /api/chats`). Baris hanya menampilkan judul +
+ * waktu karena kontrak tidak menyertakan preview (PRD §6.4). Hapus sesi memakai
+ * dialog konfirmasi dan diproses lewat `ChatViewModel.deleteSession`.
+ */
 @Composable
 fun HistoryScreen(
-    conversations: List<Conversation>,
+    sessions: List<ChatSession>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    deletingSessionId: Long?,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenConversation: (Conversation) -> Unit,
+    onOpenSession: (ChatSession) -> Unit,
     onNewChat: () -> Unit,
+    onRefresh: () -> Unit,
+    onDeleteSession: (ChatSession) -> Unit,
+    onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var pendingDelete by remember { mutableStateOf<ChatSession?>(null) }
+
     NetbotScreen(
         topBar = {
             NetbotTopBar(
@@ -57,13 +75,21 @@ fun HistoryScreen(
         },
         modifier = modifier,
     ) {
-        if (conversations.isEmpty()) {
-            EmptyHistory(
-                onNewChat = onNewChat,
-                modifier = Modifier.weight(1f),
+        if (errorMessage != null) {
+            HistoryErrorBanner(
+                message = errorMessage,
+                onRetry = onRefresh,
+                onDismiss = onDismissError,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-        } else {
-            Column(
+        }
+
+        when {
+            sessions.isEmpty() && isLoading -> LoadingHistory(modifier = Modifier.weight(1f))
+
+            sessions.isEmpty() -> EmptyHistory(modifier = Modifier.weight(1f))
+
+            else -> Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
@@ -74,16 +100,17 @@ fun HistoryScreen(
                     description = "Your questions, ideas and lightbulb moments.",
                 )
 
-                val groups = conversations.groupBy { it.group }
-                groups.forEach { (group, items) ->
+                sessions.groupBy { it.group }.forEach { (group, items) ->
                     SectionLabel(
                         text = group,
                         modifier = Modifier.padding(top = 26.dp, bottom = 2.dp),
                     )
-                    items.forEach { conversation ->
+                    items.forEach { session ->
                         HistoryRow(
-                            conversation = conversation,
-                            onClick = { onOpenConversation(conversation) },
+                            session = session,
+                            isDeleting = deletingSessionId == session.id,
+                            onClick = { onOpenSession(session) },
+                            onDelete = { pendingDelete = session },
                         )
                         NetbotDivider()
                     }
@@ -97,25 +124,50 @@ fun HistoryScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             NetbotButton(
-                text = if (conversations.isEmpty()) "Start your first chat" else "Start a new chat",
+                text = if (sessions.isEmpty()) "Start your first chat" else "Start a new chat",
                 onClick = onNewChat,
                 icon = NetbotIcons.Plus,
             )
         }
     }
+
+    pendingDelete?.let { session ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Hapus percakapan?") },
+            text = {
+                Text("\u201C${session.title}\u201D dan seluruh pesannya akan dihapus permanen.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        onDeleteSession(session)
+                    },
+                ) {
+                    Text("Hapus", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Batal")
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun HistoryRow(
-    conversation: Conversation,
+    session: ChatSession,
+    isDeleting: Boolean,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    val context = LocalContext.current
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = !isDeleting, onClick = onClick)
             .padding(vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -134,33 +186,36 @@ private fun HistoryRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = conversation.title,
+                    text = session.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
-                    onClick = {
-                        Toast.makeText(context, "Belum tersedia di demo ini.", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    Icon(
-                        imageVector = NetbotIcons.Ellipsis,
-                        contentDescription = "Opsi percakapan",
+                if (isDeleting) {
+                    CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.secondary,
                     )
+                } else {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = NetbotIcons.Ellipsis,
+                            contentDescription = "Hapus percakapan",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
+            val meta = listOf(session.group, session.time)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
             Text(
-                text = conversation.preview,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = conversation.time,
+                text = meta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
@@ -170,8 +225,68 @@ private fun HistoryRow(
 }
 
 @Composable
+private fun HistoryErrorBanner(
+    message: String,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                Text(
+                    text = "Coba lagi",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.clickable(onClick = onRetry),
+                )
+                Spacer(Modifier.size(20.dp))
+                Text(
+                    text = "Tutup",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = onDismiss),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingHistory(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.weight(1f))
+        CircularProgressIndicator(
+            modifier = Modifier.size(28.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Text(
+            text = "Memuat riwayat...",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun EmptyHistory(
-    onNewChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(

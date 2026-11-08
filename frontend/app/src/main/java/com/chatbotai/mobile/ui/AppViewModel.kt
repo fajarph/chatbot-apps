@@ -38,7 +38,6 @@ class AppViewModel : ViewModel() {
     private val _savedMaterials = MutableStateFlow<Set<String>>(emptySet())
     val savedMaterials: StateFlow<Set<String>> = _savedMaterials.asStateFlow()
 
-    val conversations = MockData.conversations
     val materials: List<Material> = MockData.materials
     val suggestions: List<String> = MockData.suggestions
     val searchHits = MockData.searchHits
