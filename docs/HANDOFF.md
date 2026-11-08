@@ -34,8 +34,44 @@ bagian 16.
 | FE-10 | Daftar sesi dari `GET /api/chats` (sidebar + History) | selesai | #16 |
 | FE-11 | Buka sesi lama lewat `GET /api/chats/:id` | selesai | #16 |
 | FE-12 | Hapus sesi lewat `DELETE /api/chats/:id` + konfirmasi | selesai | #16 |
-| QA-03 | E2E chat, riwayat, referensi, retry (skenario 6–14, 18, 20) | belum | — |
-| OPS-02 | Uji device fisik via LAN/ngrok | sebagian | — |
+| QA-03 | E2E chat, riwayat, referensi, retry (skenario 6–14, 18, 20) | **9/10 lulus** (13 butuh materi/RPS) | #17 |
+| OPS-02 | Uji device fisik via LAN (tanpa `adb reverse`) | selesai | #17 |
+
+### Hasil uji perangkat 8 November 2026
+
+Perangkat: Redmi Note 11 (2201117PG), Android 13, login `repal@gmail.com`.
+Backend lokal port **5001**; diuji dua jalur: `adb reverse` (USB) dan **LAN
+`http://192.168.0.102:5001` via Wi-Fi tanpa reverse**.
+
+| # | Skenario | Hasil |
+|---|---|---|
+| 4 | Buka app dengan token valid | ✅ langsung Chat (USB dan LAN) |
+| 6 | Kirim pesan pertama | ✅ `POST /api/chats/new` 201 lalu `POST /api/chat` 200; sesi `#30` |
+| 7 | Kirim pesan kedua | ✅ masuk sesi yang sama (`#30`, tetap 4 baris) |
+| 8 | Backend mati lalu kirim | ✅ kartu “Tidak dapat terhubung” + tombol Coba lagi, tanpa crash, token tidak dihapus |
+| 9 | Retry setelah backend hidup | ✅ balasan tampil; DB tetap 1 baris user (tanpa duplikasi) |
+| 10 | Buka History | ✅ daftar dari `GET /api/chats` (judul, grup `YESTERDAY`, jam lokal WIB) |
+| 11 | Buka sesi lama | ✅ pesan asli urut dari `GET /api/chats/:id`, tanpa mock, tanpa panel sitasi |
+| 12 | Hapus sesi | ✅ `DELETE /api/chats/27` 200; DB 4 → 3; baris hilang dari daftar |
+| 13 | Balasan dari materi (`source=material`) | ⏳ belum — belum ada materi/RPS ter-upload (“No RPS uploaded”) |
+| 14 | Balasan fallback | ✅ panel “Sumber materi · Jawaban umum · tanpa materi”, UI rapi |
+| 18 | Stop generating | ✅ “Dihentikan / Jawaban dihentikan… / Lanjutkan”; pesan user tetap tersimpan, tanpa crash |
+| 20 | Device fisik via LAN | ✅ `auth/me` dan `chats` 200 lewat Wi-Fi tanpa `adb reverse` |
+
+Tambahan di luar daftar PRD (jalur kode baru FE-10..FE-12):
+
+- Hapus sesi yang **sedang terbuka** → chat kembali ke ruang kosong, `sessionId` bersih.
+- Buka sesi yang sudah dihapus di server → `GET /api/chats/26` 404, muncul pemberitahuan
+  “Percakapan tidak ditemukan. Mungkin sudah dihapus.” dan chat kosong; pesan berikutnya
+  membuat sesi **baru** (bukan 404 berulang).
+- `scripts/verify-chat-idempotency.js` kini **PASS 8/8** dengan kunci Gemini sehat
+  (retry kembar, 3 request bersamaan, replay tanpa Gemini, `client_message_id` 65
+  karakter → 400, sesi user lain → 404). Catatan `SKIP (Gemini)` di handoff lama
+  sudah tidak berlaku.
+
+Catatan alat: MIUI memblokir `adb shell input` (`INJECT_EVENTS`), jadi uji dijalankan
+manual di HP dan diverifikasi lewat `uiautomator dump` + log `okhttp.OkHttpClient` +
+query database. Dua sesi QA (`#24`, `#26`) dihapus saat pengujian jalur 404.
 
 ### Catatan riwayat (FE-10..FE-12)
 
@@ -62,9 +98,11 @@ bagian 16.
 
 ## Belum selesai / diketahui
 
-- **QA-01 baru sebagian**: skenario 1, 2, 3, 5, 19 (PRD §13.3) belum dijalankan.
-- **QA-03 belum dijalankan**: skenario 6–14, 18, 20 (chat, riwayat, referensi, retry)
-  belum diuji end-to-end setelah FE-10..FE-12.
+- **QA-01 belum dijalankan ulang**: skenario 1, 2, 3, 5, 19 (PRD §13.3) belum diuji
+  pada build terbaru.
+- **QA-03 skenario 13** (balasan `source=material` + `displayLabel`) belum bisa diuji:
+  belum ada materi/RPS ter-upload (`No RPS uploaded`), dan upload materi P1 di luar
+  Sprint 2.
 - Sapaan "Hi Alex" di `ChatWelcome` masih memakai nama profil contoh dari
   `AppViewModel`; nama asli dari `GET /api/auth/me` belum dipetakan ke profil.
 - Layar Materials, Search, dan Notifications masih `MockData` (di luar scope v1,
@@ -78,42 +116,48 @@ bagian 16.
 
 ### Sprint 2 slice 1 (BE-07 + FE-06)
 
-- Skrip `scripts/verify-chat-idempotency.js` pemeriksaan 3 dan 4 **baru sebagian**:
-  selama seluruh `GEMINI_API_KEY` mengembalikan 401/503, asersi `reply` identik,
-  kedua response `200`, dan `{user:1, bot:1}` dilaporkan `SKIP (Gemini)` — hanya
-  dedup baris user (`user:1`) yang terverifikasi. Sebelum QA-03 boleh menyatakan
-  BE-07 "terverifikasi penuh", skrip harus dijalankan ulang hijau dengan kunci
-  Gemini yang sehat (tanpa `SKIP`), sehingga jalur replay + dedup bot ikut terbukti.
+- ~~Skrip `scripts/verify-chat-idempotency.js` pemeriksaan 3 dan 4 baru sebagian
+  (`SKIP (Gemini)`)~~ → **selesai**: dijalankan 8 November 2026 dengan kunci Gemini
+  sehat, hasil `PASS 8/8` (replay kembar, 3 request bersamaan, replay tanpa Gemini,
+  validasi `client_message_id` 65 karakter, sesi user lain 404).
 
 ## Cara melanjutkan di mesin lokal
 
 ```powershell
-# 1. Backend (database Neon, .env sudah terisi)
+# 1. Backend (database Neon, .env sudah terisi). PORT di .env = 5001.
 cd backend/backend
 npm run dev
 
-# 2. HP fisik: sambungkan lewat USB, lalu teruskan port backend
-adb reverse tcp:5000 tcp:5000
-
-# 3. Build + install (base URL lewat USB)
+# 2a. HP fisik via Wi-Fi (dipakai pada uji terakhir, tanpa adb reverse)
+#     Ganti IP sesuai output `ipconfig` (Wi-Fi) dan pastikan profil jaringan Private.
 cd frontend
-.\gradlew.bat :app:installDebug -PAPI_BASE_URL=http://127.0.0.1:5000
+.\gradlew.bat :app:installDebug -PAPI_BASE_URL=http://192.168.0.102:5001
 
-# Alternatif emulator: 10.0.2.2 (default)
+# 2b. Alternatif via USB
+adb reverse tcp:5001 tcp:5001
+.\gradlew.bat :app:installDebug -PAPI_BASE_URL=http://127.0.0.1:5001
+
+# 3. Alternatif emulator: 10.0.2.2 (default)
 .\gradlew.bat :app:installDebug
 ```
 
 Akun uji: `qaui@example.com` / `rahasia123` dan `qa.ui@example.com` / `rahasia123`.
+Akun di HP uji terakhir: `repal@gmail.com`.
+
+Catatan MIUI: `adb shell input` diblokir (`INJECT_EVENTS`) kecuali opsi
+*Developer options → USB debugging (Security settings)* berhasil diaktifkan (butuh
+Mi Account). Tanpa itu, uji dilakukan manual dan diverifikasi dengan
+`adb shell uiautomator dump`, `adb logcat` (tag `okhttp.OkHttpClient`), dan query DB.
 
 ## Berikutnya (PRD §16.3)
 
-Sprint 2 tiket FE-06..FE-12 sudah selesai. Sisa pekerjaan:
+Sprint 2 tiket BE-07, FE-06..FE-12, QA-03 (kecuali skenario 13), dan OPS-02 sudah
+selesai. Sisa pekerjaan:
 
-1. **QA-03** — jalankan skenario 6–14, 18, 20 di HP fisik (chat, riwayat, referensi,
-   retry, stop). Sekaligus jalankan ulang `scripts/verify-chat-idempotency.js` dengan
-   kunci Gemini yang sehat dari `backend/backend` supaya BE-07 bisa dinyatakan
-   "terverifikasi penuh" (lihat catatan slice 1 di atas).
-2. **OPS-02** — uji alur utama lewat LAN/ngrok di device fisik (tanpa `adb reverse`).
+1. **QA-01** — ulangi skenario auth 1–5 dan 19 di build terbaru (token kedaluwarsa
+   dan logout belum diuji sejak FE-09).
+2. **QA-03 skenario 13** — setelah ada materi/RPS ter-upload, pastikan
+   `source=material` dan `displayLabel` tampil di panel sitasi.
 3. Peta nama profil dari `GET /api/auth/me` ke `AppViewModel.profile` (sapaan
    "Hi <nama>" masih contoh).
 
