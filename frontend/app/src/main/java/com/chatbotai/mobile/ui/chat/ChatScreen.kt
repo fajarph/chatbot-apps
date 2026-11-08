@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.chatbotai.mobile.data.model.Conversation
 import com.chatbotai.mobile.data.model.ChatFailure
 import com.chatbotai.mobile.data.model.MessageRole
 import com.chatbotai.mobile.data.model.UserProfile
@@ -39,7 +38,6 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 @Composable
 fun ChatScreen(
     profile: UserProfile,
-    conversations: List<Conversation>,
     suggestions: List<String>,
     onOpenHistory: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -53,6 +51,19 @@ fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var sidebarOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Daftar "Recent" di sidebar berasal dari GET /api/chats, jadi diperbarui
+    // setiap kali sidebar dibuka.
+    LaunchedEffect(sidebarOpen) {
+        if (sidebarOpen) viewModel.refreshSessions()
+    }
+
+    val recentStatus: String? = when {
+        state.sessions.isNotEmpty() -> null
+        state.isLoadingSessions -> "Memuat riwayat..."
+        state.historyError != null -> "Riwayat gagal dimuat."
+        else -> null
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         NetbotScreen(
@@ -120,7 +131,7 @@ fun ChatScreen(
         ChatSidebar(
             visible = sidebarOpen,
             profile = profile,
-            recent = conversations,
+            recent = state.sessions,
             onClose = { sidebarOpen = false },
             onNewChat = {
                 viewModel.newChat()
@@ -146,10 +157,11 @@ fun ChatScreen(
                 sidebarOpen = false
                 onOpenProfile()
             },
-            onOpenConversation = { conversation ->
+            onOpenSession = { session ->
                 sidebarOpen = false
-                viewModel.openConversation(conversation)
+                viewModel.openSession(session)
             },
+            recentStatus = recentStatus,
         )
     }
 }

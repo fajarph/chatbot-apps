@@ -1,10 +1,10 @@
-# Handoff — Status Sprint 1
+# Handoff — Status Sprint 1 & 2
 
-Terakhir diperbarui: 5 November 2026. Dokumen ini merangkum kondisi kerja agar sesi
+Terakhir diperbarui: 8 November 2026. Dokumen ini merangkum kondisi kerja agar sesi
 berikutnya bisa langsung lanjut. Detail rencana tetap ada di [`PRD.md`](../PRD.md)
 bagian 16.
 
-## Status tiket
+## Status tiket — Sprint 1
 
 | Tiket | Isi | Status | PR |
 |---|---|---|---|
@@ -22,6 +22,34 @@ bagian 16.
 | FE-05 | Splash validasi token, retry saat jaringan gagal, logout hapus token | selesai | #6 |
 | QA-01 | Uji auth end-to-end | sebagian | #7 |
 
+## Status tiket — Sprint 2
+
+| Tiket | Isi | Status | PR |
+|---|---|---|---|
+| BE-07 | Idempotency `client_message_id` di `POST /api/chat` + migrasi | selesai | #10 |
+| FE-06 | `RemoteChatRepository` + DTO/mapper, mock bukan default | selesai | #11 |
+| FE-07 | Sesi lazy + `sessionId` disimpan di state | selesai | #11 |
+| FE-08 | Model `source`/`references`/`materialsUsed` + UI sitasi | selesai | #14 |
+| FE-09 | Error state bertipe, hapus delay buatan, stop/retry aman | selesai | #15 |
+| FE-10 | Daftar sesi dari `GET /api/chats` (sidebar + History) | selesai | #16 |
+| FE-11 | Buka sesi lama lewat `GET /api/chats/:id` | selesai | #16 |
+| FE-12 | Hapus sesi lewat `DELETE /api/chats/:id` + konfirmasi | selesai | #16 |
+| QA-03 | E2E chat, riwayat, referensi, retry (skenario 6–14, 18, 20) | belum | — |
+| OPS-02 | Uji device fisik via LAN/ngrok | sebagian | — |
+
+### Catatan riwayat (FE-10..FE-12)
+
+- Backend tidak berubah: kontrak riwayat sudah ada di PRD §6.4 dan tidak menyertakan
+  `preview`/jumlah pesan, jadi baris riwayat hanya menampilkan judul + "grup · jam".
+- `MockChatRepository` dihapus (`AppContainer` memakai `RemoteChatRepository` sejak
+  FE-06 dan kelas itu tidak lagi direferensikan).
+- Pesan yang dimuat dari riwayat tidak menampilkan panel sitasi karena `source`/
+  `references` tidak disimpan backend (keputusan #3).
+- Tap hasil layar Search hanya menampilkan toast: data pencarian masih contoh dan di
+  luar scope v1 (keputusan #6).
+- Belum ada uji otomatis untuk riwayat; verifikasi = `compileDebugKotlin` + alur manual
+  (lihat `docs/superpowers/plans/2026-11-08-chat-sprint2-slice2-history.md`).
+
 ## Yang sudah terbukti jalan
 
 - `npm run migrate` sukses dua kali (idempoten) ke Neon; `file_path` menjadi nullable.
@@ -35,7 +63,12 @@ bagian 16.
 ## Belum selesai / diketahui
 
 - **QA-01 baru sebagian**: skenario 1, 2, 3, 5, 19 (PRD §13.3) belum dijalankan.
-- Sapaan "Hi Alex" di Chat masih dari `MockData` — belum FE-06.
+- **QA-03 belum dijalankan**: skenario 6–14, 18, 20 (chat, riwayat, referensi, retry)
+  belum diuji end-to-end setelah FE-10..FE-12.
+- Sapaan "Hi Alex" di `ChatWelcome` masih memakai nama profil contoh dari
+  `AppViewModel`; nama asli dari `GET /api/auth/me` belum dipetakan ke profil.
+- Layar Materials, Search, dan Notifications masih `MockData` (di luar scope v1,
+  keputusan #6).
 - Instrumented test (`app/src/androidTest`) belum bisa dijalankan di HP MIUI:
   `INSTALL_FAILED_USER_RESTRICTED`. Perlu *Developer options → Install via USB*,
   atau jalankan di emulator/CI.
@@ -72,14 +105,17 @@ cd frontend
 
 Akun uji: `qaui@example.com` / `rahasia123` dan `qa.ui@example.com` / `rahasia123`.
 
-## Berikutnya (Sprint 2, PRD §16.3)
+## Berikutnya (PRD §16.3)
 
-1. **BE-07** — idempotency `client_message_id` pada `POST /api/chat` + migrasi.
-2. **FE-06** — `RemoteChatRepository` + DTO/mapper (mock bukan default).
-3. **FE-07** — sesi lazy + simpan `sessionId`.
-4. **FE-08** — model `source`/`references`/`materialsUsed` + UI sitasi.
-5. **FE-09** — error state, hapus delay buatan, cancellation.
-6. **FE-10..FE-12** — daftar sesi, buka sesi lama, hapus sesi.
+Sprint 2 tiket FE-06..FE-12 sudah selesai. Sisa pekerjaan:
+
+1. **QA-03** — jalankan skenario 6–14, 18, 20 di HP fisik (chat, riwayat, referensi,
+   retry, stop). Sekaligus jalankan ulang `scripts/verify-chat-idempotency.js` dengan
+   kunci Gemini yang sehat dari `backend/backend` supaya BE-07 bisa dinyatakan
+   "terverifikasi penuh" (lihat catatan slice 1 di atas).
+2. **OPS-02** — uji alur utama lewat LAN/ngrok di device fisik (tanpa `adb reverse`).
+3. Peta nama profil dari `GET /api/auth/me` ke `AppViewModel.profile` (sapaan
+   "Hi <nama>" masih contoh).
 
 ## Alur kerja repo
 

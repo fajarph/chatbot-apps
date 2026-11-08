@@ -11,10 +11,11 @@ Panduan setup lengkap (prasyarat, environment, troubleshooting, deploy) ada di
 | Bagian | Status |
 |---|---|
 | `backend/backend` | API berjalan: auth JWT, chat, riwayat, materi, RPS, RAG multi-tahap |
-| `frontend` | UI lengkap, tetapi **masih 100% mock** — belum ada HTTP client, izin `INTERNET`, atau penyimpanan token |
+| `frontend` | Auth, chat, dan riwayat memakai backend sungguhan (`Retrofit` + token terenkripsi). Materials, Search, dan Notifications masih data contoh |
 
-Rencana integrasi, kontrak API, temuan, dan keputusan yang masih terbuka ada di
-[`PRD.md`](PRD.md).
+Status tiket per sprint dan catatan yang belum selesai ada di
+[`docs/HANDOFF.md`](docs/HANDOFF.md). Rencana integrasi, kontrak API, temuan, dan
+keputusan yang masih terbuka ada di [`PRD.md`](PRD.md).
 
 ## Prasyarat
 

@@ -36,7 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.chatbotai.mobile.data.model.Conversation
+import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.data.model.UserProfile
 import com.chatbotai.mobile.ui.components.NetbotButton
 import com.chatbotai.mobile.ui.components.SectionLabel
@@ -46,7 +46,7 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 fun ChatSidebar(
     visible: Boolean,
     profile: UserProfile,
-    recent: List<Conversation>,
+    recent: List<ChatSession>,
     onClose: () -> Unit,
     onNewChat: () -> Unit,
     onSearch: () -> Unit,
@@ -54,8 +54,9 @@ fun ChatSidebar(
     onMaterials: () -> Unit,
     onSettings: () -> Unit,
     onProfile: () -> Unit,
-    onOpenConversation: (Conversation) -> Unit,
+    onOpenSession: (ChatSession) -> Unit,
     modifier: Modifier = Modifier,
+    recentStatus: String? = null,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -146,15 +147,24 @@ fun ChatSidebar(
                         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
                     )
 
-                    recent.take(3).forEach { conversation ->
+                    recent.take(3).forEach { session ->
                         Text(
-                            text = conversation.title,
+                            text = session.title,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenConversation(conversation) }
+                                .clickable { onOpenSession(session) }
                                 .padding(vertical = 9.dp),
+                        )
+                    }
+
+                    if (recentStatus != null) {
+                        Text(
+                            text = recentStatus,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 6.dp),
                         )
                     }
 

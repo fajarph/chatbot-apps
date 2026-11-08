@@ -54,6 +54,7 @@ fun NetbotApp(
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
     val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(container))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
+    val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var startRoute by remember { mutableStateOf<String?>(null) }
@@ -192,7 +193,6 @@ fun NetbotApp(
             composable(Routes.Chat) {
                 ChatScreen(
                     profile = profile,
-                    conversations = appViewModel.conversations,
                     suggestions = appViewModel.suggestions,
                     onOpenHistory = { navController.navigate(Routes.History) },
                     onOpenSearch = { navController.navigate(Routes.Search) },
@@ -204,18 +204,26 @@ fun NetbotApp(
             }
 
             composable(Routes.History) {
+                LaunchedEffect(Unit) { chatViewModel.refreshSessions() }
+
                 HistoryScreen(
-                    conversations = appViewModel.conversations,
+                    sessions = chatState.sessions,
+                    isLoading = chatState.isLoadingSessions,
+                    errorMessage = chatState.historyError,
+                    deletingSessionId = chatState.deletingSessionId,
                     onBack = { navController.popBackStack() },
                     onOpenSearch = { navController.navigate(Routes.Search) },
-                    onOpenConversation = { conversation ->
-                        chatViewModel.openConversation(conversation)
+                    onOpenSession = { session ->
+                        chatViewModel.openSession(session)
                         returnToChat()
                     },
                     onNewChat = {
                         chatViewModel.newChat()
                         returnToChat()
                     },
+                    onRefresh = chatViewModel::refreshSessions,
+                    onDeleteSession = { session -> chatViewModel.deleteSession(session.id) },
+                    onDismissError = chatViewModel::clearHistoryError,
                 )
             }
 
@@ -223,10 +231,9 @@ fun NetbotApp(
                 SearchScreen(
                     hits = appViewModel.searchHits,
                     onBack = { navController.popBackStack() },
-                    onOpenHit = { hit ->
-                        chatViewModel.openConversation(hit.conversation)
-                        returnToChat()
-                    },
+                    // Pencarian percakapan masih data contoh (di luar scope v1,
+                    // keputusan #6): jangan buka thread palsu.
+                    onOpenHit = { demoToast(context) },
                 )
             }
 

@@ -108,13 +108,17 @@ fun AssistantMessage(
             text = message.text.trim(),
             modifier = Modifier.padding(top = 16.dp),
         )
-        SourceDisclosure(
-            source = message.source,
-            references = message.references,
-            expanded = sourceExpanded,
-            onToggle = onToggleSource,
-            modifier = Modifier.padding(top = 16.dp),
-        )
+        // `source` null berarti pesan ini dimuat dari riwayat: sitasi tidak
+        // disimpan backend (PRD §6.4 poin 5), jadi jangan tampilkan panel kosong.
+        if (message.source != null) {
+            SourceDisclosure(
+                source = message.source,
+                references = message.references,
+                expanded = sourceExpanded,
+                onToggle = onToggleSource,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
         ResponseActions(modifier = Modifier.padding(top = 14.dp))
     }
 }
