@@ -1,6 +1,8 @@
 package com.chatbotai.mobile.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -59,10 +61,12 @@ fun ChatSidebar(
     recentStatus: String? = null,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
+        // Scrim memakai durasi yang sama dengan panel: kalau lebih lambat, lapisan
+        // gelap masih tersisa sesudah panel hilang (dan sebaliknya saat muncul).
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(animationSpec = tween(durationMillis = PANEL_ENTER_MS)),
+            exit = fadeOut(animationSpec = tween(durationMillis = PANEL_EXIT_MS)),
         ) {
             Box(
                 Modifier
@@ -76,10 +80,18 @@ fun ChatSidebar(
             )
         }
 
+        // Panel hanya di-slide, tanpa fade: kalau ikut memudar, isi chat di
+        // belakangnya menembus panel selama animasi. Scrim tetap memakai fade.
         AnimatedVisibility(
             visible = visible,
-            enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
+            enter = slideInHorizontally(
+                animationSpec = tween(durationMillis = PANEL_ENTER_MS, easing = FastOutSlowInEasing),
+                initialOffsetX = { -it },
+            ),
+            exit = slideOutHorizontally(
+                animationSpec = tween(durationMillis = PANEL_EXIT_MS, easing = FastOutSlowInEasing),
+                targetOffsetX = { -it },
+            ),
         ) {
             Surface(
                 modifier = Modifier
@@ -254,3 +266,8 @@ private fun SidebarRow(
         )
     }
 }
+
+// Durasi eksplisit agar irama panel konsisten dengan transisi layar chat
+// (sebelumnya memakai spring default yang terasa "ngebut").
+private const val PANEL_ENTER_MS = 240
+private const val PANEL_EXIT_MS = 180

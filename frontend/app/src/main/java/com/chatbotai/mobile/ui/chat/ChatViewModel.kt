@@ -18,6 +18,7 @@ import com.chatbotai.mobile.data.remote.ApiError
 import com.chatbotai.mobile.data.remote.ApiResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,7 +164,23 @@ class ChatViewModel(
         }
 
         generationJob = viewModelScope.launch {
-            when (val result = repository.messages(session.id)) {
+            // Animasi "Opening your space..." sengaja ditampilkan lebih dulu dan
+            // ditahan sampai durasi minimumnya habis. Backend di LAN menjawab
+            // < 0,5 detik, jadi tanpa penahanan ini layar pembuka hanya berkedip.
+            val startedAt = System.nanoTime()
+            val result = try {
+                repository.messages(session.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // apiCall hanya memetakan HttpException/IOException. Kegagalan
+                // lain (mis. parsing) tidak boleh membuat layar Opening menggantung.
+                ApiResult.Failure(ApiError.Unknown(error))
+            }
+            val remainingMs = OPENING_MIN_MS - (System.nanoTime() - startedAt) / NANOS_PER_MS
+            if (remainingMs > 0) delay(remainingMs)
+
+            when (result) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isOpening = false, messages = result.data)
                 }
@@ -335,6 +352,14 @@ class ChatViewModel(
     }
 
     companion object {
+        /**
+         * Durasi minimum layar pembuka ("Opening your space...") saat membuka sesi
+         * lama. Satu putaran `TypingDots` ~1 detik; 900 ms membuat animasinya
+         * terlihat utuh tanpa membuat pengguna menunggu terlalu lama.
+         */
+        private const val OPENING_MIN_MS = 900L
+        private const val NANOS_PER_MS = 1_000_000L
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { ChatViewModel(container.chatRepository) }
         }
