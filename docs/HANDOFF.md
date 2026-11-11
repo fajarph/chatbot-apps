@@ -86,6 +86,25 @@ query database. Dua sesi QA (`#24`, `#26`) dihapus saat pengujian jalur 404.
 - Belum ada uji otomatis untuk riwayat; verifikasi = `compileDebugKotlin` + alur manual
   (lihat `docs/superpowers/plans/2026-11-08-chat-sprint2-slice2-history.md`).
 
+### Animasi buka sesi (branch `sprint2/chat-animation`)
+
+- Layar `Opening your space...` ditahan minimal **900 ms** (`OPENING_MIN_MS`) supaya
+  animasi `TypingDots` sempat berjalan walau backend LAN menjawab < 0,5 detik.
+- Perpindahan `Opening → Welcome → Conversation` memakai `AnimatedContent` dengan
+  **fade-through** (110 ms keluar, 200 ms masuk) agar tidak ada dua layar bertumpuk.
+- Panel sidebar hanya di-**slide** (240 ms masuk / 180 ms keluar); scrim tetap fade.
+  Dengan begitu isi chat tidak menembus panel saat animasi tutup.
+- Daftar pesan membuat `LazyListState` per `sessionId` dengan posisi awal di pesan
+  terakhir, jadi membuka riwayat tidak melompat dari atas ke bawah.
+- `openSession` juga menangkap exception tak terduga, sehingga `isOpening` tidak
+  mungkin menggantung jika respons gagal diproses.
+- Unit test: `frontend/app/src/test/java/com/chatbotai/mobile/ui/chat/ChatViewModelOpeningTest.kt`
+  (6 kasus: durasi minimum, New Chat saat opening, buka sesi B saat A masih loading,
+  404, kegagalan jaringan, exception tak terduga). Jalankan:
+  `cd frontend; .\gradlew.bat :app:testDebugUnitTest`
+- Verifikasi perangkat: rekaman 10 fps membuktikan opening + sidebar berjalan.
+  Verifikasi visual akhir (fade-through & posisi scroll) menunggu HP tersambung lagi.
+
 ## Yang sudah terbukti jalan
 
 - `npm run migrate` sukses dua kali (idempoten) ke Neon; `file_path` menjadi nullable.
@@ -160,6 +179,9 @@ selesai. Sisa pekerjaan:
    `source=material` dan `displayLabel` tampil di panel sitasi.
 3. Peta nama profil dari `GET /api/auth/me` ke `AppViewModel.profile` (sapaan
    "Hi <nama>" masih contoh).
+4. Verifikasi visual animasi buka sesi di HP (branch `sprint2/chat-animation`):
+   pastikan fade-through tidak menampilkan teks bertumpuk dan daftar langsung
+   berada di pesan terakhir.
 
 ## Alur kerja repo
 

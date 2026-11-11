@@ -54,6 +54,14 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests {
+            // ViewModel memakai android.util.Log di jalur error; unit test JVM
+            // tidak perlu perilaku Android asli untuk method tersebut.
+            isReturnDefaultValues = true
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -86,6 +94,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext.junit)
