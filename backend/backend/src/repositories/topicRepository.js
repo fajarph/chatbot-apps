@@ -47,11 +47,12 @@ const insertTopics = async (rpsDocumentId, topics) => {
 
 /**
  * Ambil semua topik, urutkan berdasarkan meeting_number.
- * Hanya mengembalikan id dan topic_title (untuk endpoint publik mahasiswa).
+ * `meeting_number` dan `sub_cpmk` ikut dikirim agar aplikasi bisa menampilkan
+ * pemilih topik yang terhubung ke capaian pembelajaran.
  */
 const getAllTopics = async () => {
   const result = await pool.query(
-    `SELECT id, topic_title AS title
+    `SELECT id, topic_title AS title, meeting_number, sub_cpmk
      FROM rps_topics
      ORDER BY meeting_number ASC NULLS LAST, id ASC`
   );

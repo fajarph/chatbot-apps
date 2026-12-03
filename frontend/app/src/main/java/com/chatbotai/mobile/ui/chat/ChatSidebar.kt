@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.data.model.UserProfile
@@ -114,7 +115,7 @@ fun ChatSidebar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "NETBOT",
+                            text = "SiRPS",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -130,7 +131,7 @@ fun ChatSidebar(
                     }
 
                     NetbotButton(
-                        text = "New Chat",
+                        text = "Chat Baru",
                         onClick = onNewChat,
                         icon = NetbotIcons.Plus,
                         modifier = Modifier.padding(top = 12.dp),
@@ -138,37 +139,52 @@ fun ChatSidebar(
 
                     SidebarRow(
                         icon = NetbotIcons.Search,
-                        text = "Search conversations",
+                        text = "Cari percakapan",
                         muted = true,
                         onClick = onSearch,
                         modifier = Modifier.padding(top = 20.dp),
                     )
                     SidebarRow(
                         icon = NetbotIcons.ClockArrowDown,
-                        text = "Chat History",
+                        text = "Riwayat chat",
                         onClick = onHistory,
                     )
                     SidebarRow(
                         icon = NetbotIcons.BookOpen,
-                        text = "Course Materials",
+                        text = "Materi kuliah",
                         onClick = onMaterials,
                     )
 
                     SectionLabel(
-                        text = "Recent",
+                        text = "Terbaru",
                         modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
                     )
 
                     recent.take(3).forEach { session ->
-                        Text(
-                            text = session.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onOpenSession(session) }
                                 .padding(vertical = 9.dp),
-                        )
+                        ) {
+                            Text(
+                                text = session.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (session.preview.isNotBlank()) {
+                                Text(
+                                    text = session.preview,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
                     }
 
                     if (recentStatus != null) {
@@ -186,7 +202,7 @@ fun ChatSidebar(
 
                     SidebarRow(
                         icon = NetbotIcons.SlidersHorizontal,
-                        text = "Settings",
+                        text = "Pengaturan",
                         onClick = onSettings,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -205,14 +221,14 @@ fun ChatSidebar(
                         )
                         Column(modifier = Modifier.padding(start = 14.dp)) {
                             Text(
-                                text = profile.name,
+                                text = profile.name.ifBlank { "Pengguna SiRPS" },
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = FontWeight.Medium,
                                 ),
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                             Text(
-                                text = "Demo student",
+                                text = "Mahasiswa",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Normal,
                                 ),
@@ -222,7 +238,7 @@ fun ChatSidebar(
                     }
 
                     Text(
-                        text = "NETBOT · Space to understand.",
+                        text = "SiRPS · Ruang untuk memahami.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp),

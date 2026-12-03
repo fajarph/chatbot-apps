@@ -51,6 +51,7 @@ data class UserProfile(
             .filter { it.isNotBlank() }
             .take(2)
             .joinToString("") { it.first().uppercase() }
+            .ifEmpty { "S" }
 }
 
 data class SearchHit(

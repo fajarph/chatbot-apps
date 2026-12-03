@@ -1,10 +1,11 @@
 const express = require('express');
 const multer = require('multer');
-const { materialUpload, MAX_FILE_SIZE } = require('../config/upload');
+const { materialUpload, imageUpload, MAX_FILE_SIZE } = require('../config/upload');
 const authMiddleware = require('../middleware/auth');
 const requireAdmin = require('../middleware/requireAdmin');
 const {
   uploadMaterial,
+  uploadImageMaterial,
   getMaterials,
   getMaterialById,
   deleteMaterial,
@@ -35,6 +36,7 @@ router.use(authMiddleware);
 // Rechunk memproses ulang SELURUH materi di database — batasi ke admin.
 router.post('/rechunk', requireAdmin, rechunkMaterials);
 router.post('/upload', materialUpload.single('file'), handleUploadError, uploadMaterial);
+router.post('/upload-image', imageUpload.single('file'), handleUploadError, uploadImageMaterial);
 router.get('/', getMaterials);
 router.get('/:id', getMaterialById);
 router.delete('/:id', deleteMaterial);

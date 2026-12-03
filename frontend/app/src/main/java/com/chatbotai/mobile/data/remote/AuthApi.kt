@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 
 interface AuthApi {
@@ -15,7 +16,16 @@ interface AuthApi {
 
     @GET("api/auth/me")
     suspend fun me(): MeResponse
+
+    @PATCH("api/auth/me")
+    suspend fun updateProfile(@Body body: UpdateProfileRequest): MeResponse
 }
+
+@Serializable
+data class UpdateProfileRequest(
+    val name: String,
+    val email: String,
+)
 
 @Serializable
 data class LoginRequest(

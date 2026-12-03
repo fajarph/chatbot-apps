@@ -5,9 +5,10 @@ Aplikasi chat AI untuk Android, dibangun dengan Kotlin + Jetpack Compose (Materi
 ## Status
 
 - Struktur proyek, tema, dan alur chat sudah berjalan.
-- Balasan asisten masih berasal dari `MockChatRepository` (data contoh, di-stream per blok paragraf).
-- Belum ada panggilan API: izin `INTERNET`, HTTP client, dan penyimpanan token belum ada.
-  Rencana integrasi: `../PRD.md`.
+- Auth, chat streaming dengan lampiran file/gambar, riwayat, pencarian, materi RPS,
+  edit profil, dan notifikasi memakai backend sungguhan (`Retrofit` + token
+  terenkripsi di DataStore); reconnect otomatis saat backend/ngrok pulih.
+- Notifikasi memakai backend sungguhan: daftar, badge belum dibaca, dan tandai dibaca.
 - Tampilan masih memakai palet sementara; token visual final menunggu akses ke file Figma.
 
 ## Menjalankan
@@ -56,6 +57,17 @@ app/src/main/java/com/chatbotai/mobile/
 
 Backend (`../backend/backend`) sudah menyediakan API nyata. Kontrak lengkap,
 pemetaan model, dan rencana kerjanya ada di `../PRD.md`.
+
+**URL backend untuk HP fisik (domain ngrok tetap):**
+
+```powershell
+.\gradlew.bat :app:installDebug -PAPI_BASE_URL=https://direction-stylishly-jubilant.ngrok-free.dev
+```
+
+Atau jalankan semua dari root repo: `.\scripts\run-dev.ps1` (backend + ngrok +
+install APK). Backend listen di port `5001`, jadi tunnel harus
+`ngrok http 5001 --url https://direction-stylishly-jubilant.ngrok-free.dev`.
+
 
 Ringkasan yang relevan untuk adapter:
 

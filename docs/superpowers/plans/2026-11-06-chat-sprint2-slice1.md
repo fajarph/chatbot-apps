@@ -355,7 +355,7 @@ Alur `send`:
 
 - [ ] **Step 3: Tulis ulang `MockChatRepository`**
 
-Implementasi `send`: petakan `prompt` ke teks contoh yang sudah ada (`answerFor`), tanpa `delay`; bila `prompt` mengandung `"offline"` → `ChatOutcome.Failure(ApiError.Network(IOException("NETBOT unreachable")), sessionId)`, selain itu `ChatOutcome.Success(sessionId ?: 1L, ChatReply(teks, "fallback", prompt.take(48)))`. Hapus `Flow`/`delay` yang tidak terpakai.
+Implementasi `send`: petakan `prompt` ke teks contoh yang sudah ada (`answerFor`), tanpa `delay`; bila `prompt` mengandung `"offline"` → `ChatOutcome.Failure(ApiError.Network(IOException("SiRPS unreachable")), sessionId)`, selain itu `ChatOutcome.Success(sessionId ?: 1L, ChatReply(teks, "fallback", prompt.take(48)))`. Hapus `Flow`/`delay` yang tidak terpakai.
 
 - [ ] **Step 4: Daftarkan di `AppContainer`**
 

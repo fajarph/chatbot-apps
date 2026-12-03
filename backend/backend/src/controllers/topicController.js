@@ -4,8 +4,8 @@ const topicRepository = require('../repositories/topicRepository');
 
 /**
  * GET /api/topics
- * Mengembalikan daftar topik pembelajaran (id + title saja).
- * Mahasiswa tidak melihat meeting_number.
+ * Mengembalikan daftar topik pembelajaran (id, title, meeting_number, sub_cpmk).
+ * Dipakai pemilih topik di aplikasi agar mahasiswa bisa memilih pertemuan RPS.
  */
 const getTopics = async (req, res) => {
   try {

@@ -46,13 +46,13 @@ fun OnboardingScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "NETBOT",
+                    text = "SiRPS",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Box(Modifier.weight(1f))
                 Text(
-                    text = "Explore first",
+                    text = "Jelajahi dulu",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(onClick = onExplore),
@@ -77,7 +77,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(40.dp))
 
             Text(
-                text = "Big questions.\nClearer answers.",
+                text = "Pertanyaan besar.\nJawaban lebih jernih.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -85,16 +85,16 @@ fun OnboardingScreen(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "Meet your AI study companion for networking, one conversation at a time.",
+                text = "Kenali teman belajar AI-mu untuk jaringan komputer, satu percakapan demi satu.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(28.dp))
 
-            FeatureRow(NetbotIcons.Sparkles, "Understand the why, not just the answer")
-            FeatureRow(NetbotIcons.FilePlus, "Connect your RPS for course context")
-            FeatureRow(NetbotIcons.MessageSquare, "Pick up right where you left off")
+            FeatureRow(NetbotIcons.Sparkles, "Pahami alasannya, bukan cuma jawabannya")
+            FeatureRow(NetbotIcons.FilePlus, "Hubungkan RPS untuk konteks kuliahmu")
+            FeatureRow(NetbotIcons.MessageSquare, "Lanjutkan tepat di mana kamu berhenti")
 
             Spacer(Modifier.height(24.dp))
 
@@ -118,7 +118,7 @@ fun OnboardingScreen(
 
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
             NetbotButton(
-                text = "Get started",
+                text = "Mulai",
                 onClick = onGetStarted,
                 icon = NetbotIcons.ArrowRight,
             )
@@ -128,12 +128,12 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = "Already have an account? ",
+                    text = "Sudah punya akun? ",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Log in",
+                    text = "Masuk",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                     ),

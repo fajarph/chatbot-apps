@@ -14,8 +14,13 @@ sealed interface ChatFailure {
 fun ApiError.toChatFailure(): ChatFailure = when (this) {
     is ApiError.Unauthorized -> ChatFailure.Unauthorized
     is ApiError.NotFound -> ChatFailure.SessionMissing
-    is ApiError.Server -> if (code == 502 || code == 503) ChatFailure.ServerBusy else ChatFailure.Other(message)
+    // 502/504 = ngrok gateway gagal menghubungi backend (mis. saat restart),
+    // 503 = backend belum siap menerima request.
+    is ApiError.Server -> if (code in GATEWAY_CODES) ChatFailure.ServerBusy else ChatFailure.Other(message)
     is ApiError.Network -> ChatFailure.Offline
     is ApiError.RateLimited -> ChatFailure.ServerBusy
+    is ApiError.Client -> ChatFailure.Other(message)
     is ApiError.Unknown -> ChatFailure.Other(message)
 }
+
+private val GATEWAY_CODES = setOf(502, 503, 504)

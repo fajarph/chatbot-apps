@@ -37,8 +37,9 @@ fun NetbotComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     isGenerating: Boolean,
+    onAttach: () -> Unit = {},
     modifier: Modifier = Modifier,
-    placeholder: String = "Ask NETBOT anything...",
+    placeholder: String = "Tanyakan apa saja ke SiRPS...",
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -85,7 +86,7 @@ fun NetbotComposer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
-                    onClick = {},
+                    onClick = onAttach,
                     modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
@@ -148,7 +149,7 @@ fun NetbotComposer(
         }
 
         Text(
-            text = "AI can make mistakes. Check important details.",
+            text = "AI bisa keliru. Periksa detail penting.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier

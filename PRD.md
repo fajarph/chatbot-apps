@@ -1,4 +1,4 @@
-# PRD — NETBOT: Chatbot AI Jaringan Komputer
+# PRD — SiRPS: Chatbot AI Jaringan Komputer
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ ditandai eksplisit sebagai **"belum ada di kode"**.
 
 ## 1. Ringkasan eksekutif
 
-- **Backend** (Express 4 + PostgreSQL + Google Gemini) sudah menyediakan auth JWT,
+- **Backend** (Express 4 + PostgreSQL + Gemini/DeepSeek) sudah menyediakan auth JWT,
   sesi chat, riwayat, upload materi, topik dari RPS, upload RPS admin, health check,
   dan RAG. RAG bukan sekadar full-text search: ada deteksi intent, ekspansi kueri,
   empat strategi retrieval, penggabungan skor, dan pemformatan referensi per slide.
@@ -71,11 +71,11 @@ chatbot-apps/
 │       │   ├── index.js       # app Express + route + 404/error handler
 │       │   ├── routes/        # auth, chat, material, topics, admin, system
 │       │   ├── controllers/
-│       │   ├── services/      # RAG, Gemini, retrieval, ekstraksi dokumen
+│       │   ├── services/      # RAG, provider AI (Gemini/DeepSeek), retrieval, ekstraksi dokumen
 │       │   ├── repositories/
 │       │   ├── middleware/
 │       │   ├── config/        # database, migrate, upload, cors, rag, gemini
-│       │   ├── constants/     # prompt NetBot, role
+│       │   ├── constants/     # prompt SiRPS, role
 │       │   └── utils/
 │       ├── uploads/           # sisa file lama; di-ignore git, kode tidak menulis ke disk
 │       ├── .env.example
@@ -117,13 +117,14 @@ Catatan:
 
 ### P2 (belum masuk v1)
 
-- Streaming token-per-token (SSE).
+- ~~Streaming token-per-token (SSE)~~ **selesai** (`POST /api/chat/stream`).
 - Pencarian global, notifikasi, reset password, ganti bahasa.
 - Pemilih topik/RPS di chat (backend sudah menerima `topicId`, UI belum ada).
 
 ### Non-tujuan
 
-- Mengubah model AI, prompt, atau strategi retrieval.
+- Mengubah prompt atau strategi retrieval. Pemilihan provider/model AI lewat env
+  (`AI_PROVIDER`, `DEEPSEEK_MODEL`, `GEMINI_MODEL`) sudah didukung.
 - Multi-tenant, kuota berbayar, atau analitik produk.
 - Dukungan iOS.
 
@@ -138,13 +139,13 @@ Catatan:
 | Runtime | Node.js + Express 4, entry `src/index.js` |
 | Database | PostgreSQL via `pg` (`src/config/database.js`); `ssl` **selalu aktif** |
 | Auth | JWT `Bearer`, expiry 7 hari, role `student`/`admin` |
-| AI | Google Gemini via `@google/generative-ai`, rotasi multi-key (`GEMINI_API_KEY_1..n`) |
-| Model | Default `gemini-3.8-flash`, `maxOutputTokens` 1024 (env) |
+| AI | Provider dipilih lewat `AI_PROVIDER`: `gemini` (default) atau `deepseek`. Layer dipusatkan di `src/services/ai/` (facade + `providerRegistry.js`); `ragService` dan controller tidak berubah |
+| Model | Gemini default `gemini-3.8-flash`, rotasi multi-key (`GEMINI_API_KEY_1..n`); DeepSeek default `deepseek-flash` (alternatif `deepseek-v4-pro`), satu `DEEPSEEK_API_KEY` |
 | RAG | Intent detection + FTS + ILIKE + exact phrase + slide lookup + ranking; provider `vector` masih stub |
 | Upload materi | `multer` memoryStorage, max 10 MB, PDF/DOCX/PPTX |
 | Upload RPS | `multer` memoryStorage, hanya PDF, max 20 MB, admin-only |
 | Deploy | Vercel serverless lewat `api/index.js` + `vercel.json`; `app.listen` dilewati saat `VERCEL=1` |
-| Test | **Tidak ada** test otomatis, linter, atau CI |
+| Test | Backend: `node:test` (`npm test`, tanpa network/DB). Android: unit test `ChatViewModel`. Belum ada CI |
 | Dokumentasi | Belum ada README backend |
 | Dependency tak terpakai | `@anthropic-ai/sdk` terpasang tetapi tidak diimpor di `src/` |
 
@@ -174,14 +175,14 @@ POST /api/chat
        → hitung materi di sesi
        → intent material_question + ada materi:
             retrieval.searchRelevantChunks(query, { conversationId, intent })
-            → ada chunk → Gemini RAG → source="material" + references
+            → ada chunk → provider AI aktif RAG → source="material" + references
             → tidak ada chunk → MATERIAL_NOT_FOUND_REPLY, source="fallback"
-       → tanpa materi / intent general → Gemini fallback (RPS tetap di-inject)
+       → tanpa materi / intent general → provider AI aktif fallback (RPS tetap di-inject)
   → simpan balasan bot
   → response { reply, source, sessionTitle, materialsUsed?, references }
 ```
 
-Penting: **RPS terbaru selalu di-inject** ke prompt Gemini sebagai konteks utama,
+Penting: **RPS terbaru selalu di-inject** ke prompt provider AI aktif sebagai konteks utama,
 baik mode RAG maupun fallback. Retrieval hanya mencari di `conversation_id` yang
 sama, jadi materi dari sesi lain tidak pernah dipakai.
 
@@ -195,7 +196,7 @@ sama, jadi materi dari sesi lain tidak pernah dipakai.
 - Kueri perbandingan "OSI vs TCP/IP" punya jalur ekspansi khusus.
 - `buildReferences()` mengelompokkan per materi dan memformat rentang slide
   (contoh: `Modul 3 - Subnetting — Slide 4–5`).
-- `source="material"` hanya bila balasan Gemini bukan kalimat "tidak ditemukan".
+- `source="material"` hanya bila balasan provider AI aktif bukan kalimat "tidak ditemukan".
 
 #### Pemrosesan materi
 
@@ -210,13 +211,29 @@ sama, jadi materi dari sesi lain tidak pernah dipakai.
 
 - Admin upload RPS → teks diekstrak → `rps_documents` → parsing topik
   **fire-and-forget** setelah response.
-- Parser topik sangat spesifik untuk format RPS Universitas Paramadina
-  (`N. Materi ...`, `Kemampuan Akhir yang Diharapkan`, `Pertemuan ...`). Format lain
-  bisa menghasilkan nol topik tanpa error.
+- Parser topik mencoba tiga format berurutan: format lama (`N. Materi ...`),
+  **tabel mingguan `Mg Ke-`** (paling akurat untuk pemetaan pertemuan → Sub-CPMK),
+  lalu format `Rancangan Interaksi Dosen-Mahasiswa`.
+- RPS yang sudah ada di repo dapat dimasukkan tanpa UI admin lewat
+  `backend/backend/scripts/ingest-rps.js` (memakai pipeline ekstraksi yang sama).
 - Bila parsing menghasilkan minimal satu topik valid, seluruh isi `rps_topics`
   dihapus lalu diisi ulang. Bila nol topik valid, data lama **tidak** dihapus dan
   tidak ada error ke client.
 - `GET /api/topics` publik dan mengembalikan array langsung.
+
+#### RPS sebagai basis pengetahuan (grounding)
+
+- **Mahasiswa tidak mengunggah RPS.** RPS dikelola sistem/admin dan menjadi
+  satu-satunya acuan jawaban.
+- `rpsContextService` membangun blok konteks berisi identitas mata kuliah, daftar
+  CPMK, daftar Sub-CPMK, ringkasan rencana pertemuan, dan isi RPS lengkap. Blok ini
+  disuntikkan ke **setiap** panggilan provider (Gemini & DeepSeek), di-cache per isi
+  RPS agar tidak di-parse ulang tiap pesan.
+- Prompt (`src/constants/prompts.js`) mewajibkan AI: menjawab hanya topik yang ada
+  di RPS, menolak pertanyaan di luar cakupan dan mengarahkannya ke topik RPS
+  terdekat, serta mengaitkan setiap penjelasan dengan Sub-CPMK/CPMK.
+- Materi yang diunggah mahasiswa (jika ada) hanya pendukung; jika bertentangan
+  dengan RPS, RPS yang menang.
 
 ### 4.2 Mobile
 
@@ -259,17 +276,17 @@ Perilaku mock yang harus diganti:
 |---|---|---|---|
 | Register / login | Siap | UI saja | Network + token store |
 | Validasi sesi saat buka app | Siap (`/auth/me`) | Belum | Splash harus cek token |
-| Kirim pesan | Siap (non-streaming) | Mock | Adapter HTTP + mapping |
+| Kirim pesan | Siap (non-streaming + SSE) | Nyata (streaming) | — |
 | Riwayat sesi | Siap | Mock | Ganti `AppViewModel.conversations` |
 | Buka sesi lama | Siap | Mock + delay 900 ms | Mapping pesan |
 | Referensi sumber | Siap di response | Hardcoded "Unavailable" | Model + UI baru |
-| Upload materi | Siap | Belum ada UI upload | File picker + multipart |
-| Daftar materi | Siap per sesi | Mock panduan statis | Keputusan produk |
+| Daftar materi | Siap per sesi | Nyata (daftar materi RPS + detail) | — |
+| Upload materi | Siap | Nyata di composer chat (maks. 2 file + 2 gambar per akun) | — |
 | Topik/RPS | Siap (baca + upload admin) | Belum | Keputusan scope |
-| Pencarian | Tidak ada endpoint | Mock | P2 |
-| Notifikasi | Tidak ada endpoint | Mock | P2 |
+| Pencarian | Siap (`GET /api/chats/search`) | UI nyata | — |
+| Notifikasi | Siap | Nyata (daftar, tandai dibaca) | — |
 | Edit profil | Tidak ada endpoint update | Mock | P1 |
-| Streaming | Tidak ada | Simulasi | Keputusan UX |
+| Streaming | Siap (`POST /api/chat/stream`, SSE) | Nyata | — |
 
 ### 4.4 Koreksi dan temuan dari analisis ulang
 
@@ -277,9 +294,9 @@ Perilaku mock yang harus diganti:
 |---|---|---|
 | T1 | Path repo sebenarnya `backend/backend` dan `frontend`, bukan `chatbot-ai-backend/backend` + `chatbot-ai-mobile` | Dokumentasi dan perintah `cd` di PRD v1 salah |
 | T2 | RAG sudah multi-tahap (intent, expansion, 4 strategi, ranking), bukan hanya FTS + ILIKE | Estimasi pekerjaan dan ekspektasi kualitas jawaban berubah |
-| T3 | RPS terbaru di-inject ke **semua** panggilan Gemini, termasuk fallback | Token prompt lebih besar; perilaku jawaban dipengaruhi RPS |
+| T3 | RPS terbaru di-inject ke **semua** panggilan provider AI, termasuk fallback | Token prompt lebih besar; perilaku jawaban dipengaruhi RPS |
 | T4 | `rps_documents.file_path` `NOT NULL` di migrasi, tetapi `adminController` mengirim `file_path: null` | Upload RPS berpotensi `500` pada database baru (lihat 9.1 B0) |
-| T5 | `validateGeminiConfig()` diekspor tetapi **tidak pernah dipanggil** saat startup | Server tetap boot tanpa API key; error baru muncul saat chat |
+| T5 | `validateAiConfig()` hanya memvalidasi provider yang aktif saat startup | Key provider non-aktif tidak dicek; pastikan `AI_PROVIDER` dan key provider tersebut konsisten |
 | T6 | `JWT_SECRET` tidak divalidasi saat startup | Login bisa gagal dengan error 500 yang tidak jelas |
 | T7 | `@anthropic-ai/sdk` terpasang tetapi tidak dipakai | Dependency membengkak; tidak ada fallback provider |
 | T8 | `uploads/` masih berisi file lama meski kode memoryStorage | Jangan anggap file di folder itu dipakai; sudah di-ignore |
@@ -305,7 +322,7 @@ Repository (ChatRepository, AuthRepository, MaterialRepository)
 ApiClient (OkHttp + Retrofit/Ktor + Auth Interceptor)
    ↓ HTTPS + Bearer JWT
 Express API  →  PostgreSQL
-             →  Gemini (RPS + retrieval)
+             →  Provider AI aktif: Gemini/DeepSeek (RPS + retrieval)
 ```
 
 Prinsip:
@@ -343,19 +360,26 @@ Prinsip:
 | POST | `/api/auth/register` | — | — | Daftar (selalu `student`) |
 | POST | `/api/auth/login` | — | — | Login, dapat token |
 | GET | `/api/auth/me` | ✔ | any | Profil user dari token |
+| PATCH | `/api/auth/me` | ✔ | any | Perbarui nama/email user |
 | POST | `/api/chats/new` | ✔ | any | Buat sesi baru |
-| GET | `/api/chats` | ✔ | any | Daftar sesi user |
-| GET | `/api/chats/:id` | ✔ | any | Pesan satu sesi |
+| GET | `/api/chats` | ✔ | any | Daftar sesi user (+ `last_message`, `last_sender`) |
+| GET | `/api/chats/search?q=` | ✔ | any | Cari pesan milik user (min. 2 karakter) |
+| GET | `/api/chats/:id` | ✔ | any | Pesan satu sesi (+ `source`, `references`) |
 | DELETE | `/api/chats/:id` | ✔ | any | Hapus sesi + cascade |
-| POST | `/api/chat` | ✔ | any | Kirim pesan, dapat balasan AI |
-| POST | `/api/materials/upload` | ✔ | any | Upload materi (multipart) |
+| POST | `/api/chat` | ✔ | any | Kirim pesan, dapat balasan AI (non-streaming) |
+| POST | `/api/chat/stream` | ✔ | any | Versi SSE: `delta` bertahap lalu `done` |
+| POST | `/api/materials/upload` | ✔ | any | Upload file materi (multipart) |
+| POST | `/api/materials/upload-image` | ✔ | any | Upload gambar (dibaca via AI vision) |
 | GET | `/api/materials?conversationId=` | ✔ | any | Daftar materi per sesi |
 | GET | `/api/materials/:id` | ✔ | any | Detail materi + teks penuh |
 | DELETE | `/api/materials/:id` | ✔ | any | Hapus materi |
 | POST | `/api/materials/rechunk` | ✔ | any | Rebuild chunk semua materi |
 | GET | `/api/topics` | — | — | Daftar topik (id + title) |
 | GET | `/api/topics/:id` | — | — | Detail topik |
-| GET | `/api/system/ai-status` | ✔ | any | Status key Gemini |
+| GET | `/api/system/ai-status` | ✔ | any | Status provider AI aktif |
+| GET | `/api/notifications` | ✔ | any | Daftar notifikasi user + jumlah belum dibaca |
+| PATCH | `/api/notifications/:id/read` | ✔ | any | Tandai satu notifikasi dibaca |
+| POST | `/api/notifications/read-all` | ✔ | any | Tandai semua notifikasi dibaca |
 | GET | `/api/admin/rps/latest` | ✔ | admin | Metadata RPS terakhir |
 | POST | `/api/admin/upload-rps` | ✔ | admin | Upload RPS PDF |
 
@@ -378,6 +402,15 @@ Prinsip:
 
 - `200` → `{ "message": "Login berhasil", "token": "<jwt>", "user": { "id", "name", "email", "role" } }`
 - `401` → `{ "message": "Email atau password salah" }`.
+
+**PATCH `/api/auth/me`**
+
+```json
+{ "name": "Nama Baru", "email": "baru@example.com" }
+```
+
+- `200` → `{ "message": "Profil berhasil diperbarui", "user": { "id", "name", "email", "role" } }`
+- `400` nama kosong/terlalu panjang atau format email tidak valid, `409` email sudah dipakai akun lain.
 
 **GET `/api/auth/me`** → `{ "user": { "id", "name", "email", "role", "created_at" } }`
 
@@ -438,7 +471,7 @@ Response `200`:
 - `references` selalu array (bisa kosong). Tiap item berisi `materialTitle`,
   `displayLabel` (siap tampil), dan `slideNumbers` bila ada.
 - `400` bila `session_id`/`message` kosong, `404` bila sesi tidak ditemukan,
-  `401` token invalid, `502`/`503` bila Gemini gagal atau semua key cooldown.
+  `401` token invalid, `502`/`503` bila provider AI gagal (Gemini: semua key cooldown).
 
 Perilaku penting:
 
@@ -446,12 +479,45 @@ Perilaku penting:
    di database.
 2. Judul sesi otomatis diganti dari pesan pertama (maks. 50 karakter + `...`), sekali
    saja, dan tetap disimpan walau AI gagal.
-3. Konteks yang dikirim ke Gemini adalah **10 pesan terakhir** sesi tersebut.
+3. Konteks yang dikirim ke provider AI aktif adalah **10 pesan terakhir** sesi tersebut.
 4. RPS terbaru di-inject ke prompt; retrieval hanya pada sesi yang sama.
-5. `source`/`references` **tidak disimpan** di `chat_messages`. Membuka ulang sesi
-   hanya menampilkan teks, tanpa sitasi.
-6. Tidak ada streaming; response baru dikirim setelah Gemini selesai.
-7. Tidak ada idempotency: retry pesan yang sama akan membuat baris user ganda.
+5. `source`/`references` **disimpan** di `chat_messages` (kolom `source` dan
+   `"references"` JSONB), sehingga sitasi tetap tampil saat sesi dibuka ulang.
+   Pesan lama sebelum migrasi tetap tanpa sitasi.
+6. Streaming tersedia lewat `POST /api/chat/stream` (SSE): event `delta`, lalu `done`.
+7. Idempotency: retry dengan `client_message_id` yang sama tidak membuat pesan ganda.
+
+**GET `/api/chats/search`**
+
+Query: `q` (wajib, 2–200 karakter), `limit` (default 20, maks 50), `offset` (default 0).
+
+```json
+{
+  "query": "subnet",
+  "total": 2,
+  "results": [
+    { "messageId": 10, "sessionId": 3, "sessionTitle": "Subnetting", "sender": "bot", "snippet": "…", "createdAt": "2026-12-03T00:00:00.000Z" }
+  ]
+}
+```
+
+- Hanya pesan dari sesi milik user; wildcard `%`, `_`, `\` di-escape.
+- `400` bila `q` kurang dari 2 atau lebih dari 200 karakter.
+- `snippet` dipotong ±180 karakter di sekitar kecocokan.
+
+**POST `/api/chat/stream`** — `text/event-stream`
+
+Body sama dengan `POST /api/chat`. Respons berisi baris `data: <json>`:
+
+```text
+data: {"type":"delta","text":"Pertemuan 12 "}
+data: {"type":"delta","text":"membahas ..."}
+data: {"type":"done","reply":"...","source":"fallback","sessionTitle":"...","references":[]}
+```
+
+- Error di tengah stream: `{ "type": "error", "statusCode": 503, "message": "..." }`.
+- Balasan final tetap disimpan ke `chat_messages` (termasuk `source`/`references`).
+- Replay `client_message_id` mengirim satu event `done` tanpa `delta`.
 
 ### 6.5 Materi
 
@@ -475,10 +541,17 @@ Perilaku penting:
 }
 ```
 
-- `429` bila batas upload harian tercapai (default **2 file/user/hari**, env
-  `MATERIAL_DAILY_UPLOAD_LIMIT`). Pesan error masih hardcoded "Maksimal 2 file".
+- `429` bila batas upload **per akun** tercapai: maksimal **2 file** (PDF/DOCX/PPTX)
+  dan terpisah **2 gambar** (JPG/PNG/WEBP/GIF). Pesan error menyebut kategori yang habis.
 - `404` bila `conversationId` bukan milik user.
 - `400` untuk format tidak didukung, file tanpa teks, atau `.doc`/`.ppt` lama.
+
+**POST `/api/materials/upload-image`** — `multipart/form-data`
+
+Field sama (`file`, `title`, `conversationId`), tetapi hanya menerima gambar
+(JPG/PNG/WEBP/GIF, maks 10 MB). Backend memakai AI vision untuk mengekstrak teks
+dan deskripsi gambar, lalu menyimpannya sebagai materi (`file_type: "image"`) agar
+ikut pipeline RAG. Respons sama dengan upload file. Batas: **2 gambar per akun**.
 
 Catatan: bila `conversationId` kosong, sesi baru `"Chat Baru"` langsung dibuat dan
 akan muncul di `GET /api/chats` walau belum ada pesan. UI sebaiknya selalu mengirim
@@ -497,7 +570,9 @@ database. Endpoint ini hanya butuh login, **tidak** dibatasi admin.
 
 ### 6.6 Topik dan RPS
 
-- `GET /api/topics` → **array langsung** `[ { "id": 1, "title": "Pengenalan Jaringan" } ]`
+- `GET /api/topics` → **array langsung**
+  `[ { "id": 1, "title": "Komunikasi Data · Jaringan Komputer", "meeting_number": 12, "sub_cpmk": "Sub-CPMK 7: ..." } ]`
+  Dipakai pemilih topik di aplikasi; `id` dikirim balik sebagai `topicId` pada `POST /api/chat`.
 - `GET /api/topics/:id` → objek langsung `{ "id", "title", "meeting_number", "sub_cpmk", "cpmk", "references", "created_at" }`
 - `GET /api/admin/rps/latest` → `{ "document": null }` atau `{ "document": { "id", "original_name", "created_at" } }`
 - `POST /api/admin/upload-rps` — multipart field **`rpsFile`**, hanya PDF, max 20 MB.
@@ -509,8 +584,21 @@ database. Endpoint ini hanya butuh login, **tidak** dibatasi admin.
 
 - `GET /api/health` → `{ "status": "OK", "message", "uptime", "timestamp" }`
 - `GET /ping` → `{ "ok": true, "from": "express", "time" }`
-- `GET /api/system/ai-status` → `{ "totalKeys", "available", "unavailable", "currentKey" }`
-  (`currentKey` adalah ID key terakhir yang dipakai, bukan isi key).
+- `GET /api/system/ai-status` → `{ "provider", "model", "totalKeys", "available", "unavailable", "currentKey" }`
+  (`provider` = `gemini`/`deepseek`; `currentKey` adalah ID key terakhir yang dipakai,
+  bukan isi key. Untuk DeepSeek `totalKeys` selalu `1` karena tidak ada rotasi multi-key).
+
+### 6.8 Notifikasi
+
+- `GET /api/notifications?limit=50` →
+  `{ "notifications": [ { "id", "type", "title", "body", "data", "is_read", "created_at" } ], "unread": 2 }`
+- `PATCH /api/notifications/:id/read` → `{ "message", "id" }` (idempoten).
+- `POST /api/notifications/read-all` → `{ "message", "updated": 2 }`.
+- Notifikasi dibuat otomatis (best effort, tidak menggagalkan alur utama):
+  - `welcome` saat registrasi,
+  - `material` setelah materi berhasil diproses,
+  - `rps` untuk semua user saat admin mengunggah RPS baru.
+- `type` menentukan ikon di aplikasi (`material`, `rps`, `welcome`).
 
 ---
 
@@ -522,7 +610,7 @@ database. Endpoint ini hanya butuh login, **tidak** dibatasi admin.
 |---|---|---|
 | `Conversation.id: String` (UUID) | `id: number` | Ubah ke `Long`/`Int`; UUID hanya untuk pesan optimistis |
 | `Conversation.title` | `title` | Langsung |
-| `Conversation.preview` | tidak ada | Ambil pesan terakhir di client, atau tambah field backend (P1) |
+| `Conversation.preview` | `last_message` (maks 160 char) | Sudah tersedia |
 | `Conversation.time` | `updated_at` | Format di UI (mis. `10:24` / `Yesterday`) |
 | `Conversation.group` | `updated_at` | Hitung "Today"/"Yesterday"/tanggal di UI |
 | `Conversation.thread` | `GET /chats/:id` | Load saat dibuka, bukan disimpan di list |
@@ -577,13 +665,14 @@ Backend membedakan dua hal yang saat ini tercampur di UI:
 - **RPS** — dokumen kurikulum yang hanya bisa di-upload **admin**, dipakai sebagai
   konteks semua chat.
 
-Layar `MaterialsScreen` sekarang menampilkan panduan statis ("General networking
-guides, not RPS materials") dari `MockData`. Tombol "Upload RPS" di
-`SourceDisclosure` hanya memunculkan toast. Label "View RPS Source" juga menyesatkan:
-`references` dari backend berisi **materi** yang di-upload, bukan RPS. Perlu keputusan
-lead: apakah layar Materials menjadi daftar materi upload per sesi (mengikuti
-backend), atau tetap menjadi konten statis dan upload materi dipindah ke dalam layar
-chat.
+Keputusan (sudah diterapkan):
+- `MaterialsScreen` hanya menampilkan **materi dari RPS** (daftar pertemuan + penjelasan
+  singkat) dan membuka layar **Panduan belajar** dengan tombol "Jelaskan dengan SiRPS".
+- Tidak ada upload maupun pemilih topik di layar chat/materi; topik dipilih dari
+  daftar RPS di Materials.
+- Upload file/gambar dilakukan dari **composer chat** (ikon +), maksimal **2 file
+  dan 2 gambar per akun**. Gambar diekstrak teks/deskripsinya lewat AI vision lalu
+  disimpan sebagai materi agar ikut pipeline RAG.
 
 ---
 
@@ -661,14 +750,14 @@ sesi aktif. Jika belum ada sesi, tampilkan empty state, bukan memanggil endpoint
 | B2 | Batasi `POST /api/materials/rechunk` ke admin | Saat ini user biasa bisa memicu rechunk seluruh database | S |
 | B3 | Pesan limit upload mengikuti env | `DAILY_LIMIT_MESSAGE` hardcoded "2 file" walau limit bisa diubah | S |
 | B4 | Izinkan SSL database dimatikan lewat env | `ssl` selalu aktif; Postgres lokal tanpa SSL akan gagal konek | S |
-| B5 | Panggil `validateGeminiConfig()` dan validasi `JWT_SECRET` saat **module load**, bukan hanya di callback `app.listen` | `app.listen` dilewati saat `VERCEL=1`; tanpa validasi, error baru muncul saat request pertama | S |
+| B5 | Panggil `validateAiConfig()` dan validasi `JWT_SECRET` saat **module load**, bukan hanya di callback `app.listen` | `app.listen` dilewati saat `VERCEL=1`; tanpa validasi, error baru muncul saat request pertama | S |
 
 ### 9.2 P1 — dibutuhkan untuk pengalaman penuh
 
 | # | Usulan | Alasan |
 |---|---|---|
-| B6 | Tambah `last_message`/`preview` di `GET /api/chats` | Mobile butuh preview; tanpa ini harus fetch tiap sesi (N+1) |
-| B7 | Simpan `source` + `references` per pesan bot | Sitasi hilang saat sesi dibuka ulang |
+| B6 | ~~Tambah `last_message`/`preview` di `GET /api/chats`~~ **Selesai** | Preview sesi tampil di History & Sidebar |
+| B7 | ~~Simpan `source` + `references` per pesan bot~~ **Selesai** | Sitasi tetap tampil saat sesi dibuka ulang |
 | B8 | Idempotency `client_message_id` pada `POST /api/chat` | Retry saat ini menduplikasi pesan user |
 | B9 | `PATCH /api/auth/me` (nama, email, password) | Edit profil sekarang hanya lokal |
 | B10 | Endpoint daftar materi lintas sesi | `GET /api/materials` tanpa `conversationId` saat ini `400` |
@@ -682,8 +771,8 @@ sesi aktif. Jika belum ada sesi, tampilkan empty state, bukan memanggil endpoint
 - Pagination sesi/pesan.
 - Structured logging + request ID; hapus `console.log` retrieval yang verbose.
 - Test otomatis (Jest + Supertest) dan CI.
-- Hapus `@anthropic-ai/sdk` bila tidak dipakai, atau implementasikan fallback provider
-  di `src/services/ai/providerRegistry.js`.
+- Hapus `@anthropic-ai/sdk` bila tidak dipakai; provider Gemini dan DeepSeek sudah
+  terdaftar di `src/services/ai/providerRegistry.js`.
 
 Catatan RPS: parsing topik berjalan fire-and-forget, sehingga setelah upload RPS
 `GET /api/topics` bisa masih kosong selama beberapa saat. Mobile sebaiknya tidak
@@ -729,7 +818,8 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 
 ### Fase 5 — Hardening
 
-- Uji device fisik via LAN/ngrok, rotasi key Gemini, sesi dihapus dari device lain,
+- Uji device fisik via LAN/ngrok, rotasi key Gemini (bila memakai Gemini), timeout
+  DeepSeek (bila memakai DeepSeek), sesi dihapus dari device lain,
   upload > 10 MB, file `.doc` lama, jaringan putus.
 - Uji upload RPS dan parsing topik pada database baru.
 - Perbarui README frontend dan buat README backend.
@@ -753,9 +843,10 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 
 ### Performa
 
-- Chat non-streaming: response baru muncul setelah Gemini selesai. Gemini dapat
-  melakukan hingga 3 kali continuation saat `MAX_TOKENS`; siapkan timeout client
-  minimal 60 detik dan indikator yang jujur.
+- Chat non-streaming: response baru muncul setelah provider AI selesai. Gemini dapat
+  melakukan hingga 3 kali continuation saat `MAX_TOKENS`; DeepSeek dibatasi
+  `DEEPSEEK_TIMEOUT_MS` (default 60 detik) dan `DEEPSEEK_MAX_OUTPUT_TOKENS` (default
+  1024). Siapkan timeout client minimal 60 detik dan indikator yang jujur.
 - Konteks 10 pesan + RPS penuh + 3 chunk dapat memperlambat response; tidak ada batas
   ukuran RPS selain 20 MB saat upload.
 - Tidak ada pagination; daftar sesi/pesan akan membesar. Untuk MVP dapat diterima,
@@ -766,6 +857,8 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 - Retry manual harus jelas: saat ini berpotensi menduplikasi pesan user.
 - Pembatalan di client tidak membatalkan proses di server.
 - Gemini multi-key: bila semua key cooldown, response `503` dengan pesan aman.
+  DeepSeek memakai satu key tanpa rotasi, jadi key tidak valid atau kuota habis
+  langsung memengaruhi semua chat.
 - Upload diproses di memori; file 10 MB + serverless berarti batas memori platform
   perlu diperhatikan.
 
@@ -786,7 +879,7 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 | Backend tidak streaming | Persepsi "lambat", UX berbeda dari mock | Indikator thinking; komunikasikan ke lead; SSE masuk P2 |
 | `source`/`references` tidak persisten | Sesi lama tanpa sitasi | Terima untuk MVP atau B7 |
 | Retry menduplikasi pesan | Riwayat kotor, konteks AI bias | B8 atau nonaktifkan retry otomatis |
-| Batas upload 2/hari | Mahasiswa gagal upload saat uji | Naikkan lewat env saat QA; pesan error dinamis (B3) |
+| Batas upload 2 file + 2 gambar per akun | Mahasiswa gagal upload saat uji | Naikkan batas lewat konstanta saat QA; pesan error dinamis |
 | Materi hanya bisa dicari dalam sesi yang sama | Upload di sesi lain tidak terpakai | Dokumentasikan; arahkan upload ke sesi aktif |
 | Upload RPS gagal karena `file_path` NOT NULL | Fitur admin tidak bisa dipakai di DB baru maupun lama | B0 + uji migrasi pada DB fresh dan existing |
 | Parser RPS format-spesifik | Topik kosong untuk RPS lain | Validasi saat upload; tampilkan status parsing |
@@ -796,6 +889,7 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 | Pin JDK di `gradle.properties` | Build gagal di mesin lain | Hapus/instruksikan override (sudah dicatat README) |
 | Tidak ada test otomatis | Regresi tidak terdeteksi | QA manual bagian 13; test menyusul |
 | `@anthropic-ai/sdk` tidak dipakai | Dependency dan permukaan serangan ekstra | Hapus atau implementasikan provider |
+| Provider AI salah konfigurasi (`AI_PROVIDER` tidak cocok dengan key yang diisi) | Chat gagal walau key provider lain valid | Startup hanya memvalidasi provider aktif; cek `GET /api/system/ai-status` dan log server |
 
 ---
 
@@ -806,7 +900,7 @@ Urutan ini tidak mengikat tanggal; lead dapat memetakan ke sprint.
 ```powershell
 cd backend/backend
 npm install
-Copy-Item .env.example .env   # isi DB, JWT_SECRET, GEMINI_API_KEY_1
+Copy-Item .env.example .env   # isi DB, JWT_SECRET, lalu key provider AI
 npm run migrate
 npm run dev
 ```
@@ -817,12 +911,19 @@ Variabel environment yang dibaca kode:
 |---|---|---|
 | `JWT_SECRET` | ✔ | — |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | ✔ | — |
-| `GEMINI_API_KEY_1..n` (atau `GEMINI_API_KEY`) | ✔ | — |
+| `AI_PROVIDER` | — | `gemini` (`gemini`/`deepseek`) |
+| `GEMINI_API_KEY_1..n` (atau `GEMINI_API_KEY`) | ✔ bila `AI_PROVIDER=gemini` | — |
 | `PORT`, `HOST` | — | `5000`, `0.0.0.0` |
 | `GEMINI_MODEL` | — | `gemini-3.8-flash` |
 | `GEMINI_MAX_OUTPUT_TOKENS` | — | `1024` |
 | `GEMINI_KEY_COOLDOWN_MS` | — | `300000` (5 menit) |
-| `MATERIAL_DAILY_UPLOAD_LIMIT` | — | `2` |
+| `DEEPSEEK_API_KEY` | ✔ bila `AI_PROVIDER=deepseek` | — |
+| `DEEPSEEK_BASE_URL` | — | `https://api.deepseek.com` |
+| `DEEPSEEK_MODEL` | — | `deepseek-flash` |
+| `DEEPSEEK_MAX_OUTPUT_TOKENS` | — | `1024` |
+| `DEEPSEEK_TIMEOUT_MS` | — | `60000` |
+| `DEEPSEEK_THINKING` | — | `disabled` (`enabled`/`disabled`) |
+| `MATERIAL_DAILY_UPLOAD_LIMIT` | — | `2` (legacy; batas baru: 2 file + 2 gambar per akun) |
 | `RAG_TOP_K`, `RAG_MAX_REFERENCES` | — | `5`, `3` |
 | `RAG_MIN_RANK_SCORE`, `RAG_MIN_KEYWORD_LENGTH` | — | `0.05`, `3` |
 | `RAG_RETRIEVAL_PROVIDER` | — | `postgres` |
@@ -865,7 +966,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 | 13 | Balasan dari materi | `source=material`, `displayLabel` tampil |
 | 14 | Balasan fallback | Tidak ada sitasi, UI tetap rapi |
 | 15 | Upload materi (P1) | 201, muncul di daftar, `chunksCreated > 0` |
-| 16 | Upload ke-3 dalam sehari | 429, pesan limit |
+| 16 | Upload file ke-3 atau gambar ke-3 | 429, pesan limit per kategori |
 | 17 | Upload file > 10 MB | 400, pesan ukuran maksimal |
 | 18 | Stop generating | UI berhenti; buka sesi lagi balasan tetap ada |
 | 19 | Logout | Token terhapus, kembali ke Login |
@@ -924,6 +1025,7 @@ curl -X POST http://localhost:5000/api/chat \
 | Referensi | `src/utils/referenceFormatter.js` |
 | Intent | `src/utils/questionIntent.js` |
 | Gemini & key | `src/services/gemini/`, `src/config/gemini.js` |
+| Provider AI (Gemini/DeepSeek) | `src/services/ai/` (facade + `providerRegistry.js`), `src/services/deepseek/` |
 | Prompt | `src/constants/prompts.js` |
 | Materi | `src/controllers/materialController.js`, `src/services/materialService.js`, `src/config/upload.js` |
 | Ekstraksi dokumen | `src/services/documentExtractorService.js`, `src/services/pdfService.js`, `src/services/chunkService.js` |
@@ -968,7 +1070,7 @@ lain; lead dapat mengubahnya tanpa mengubah kontrak API di bagian 6.
 | BE-01 | P0 | B0: perbaiki `rps_documents.file_path` (CREATE + ALTER) | Backend | DB fresh: migrate → promote admin → upload RPS `201` |
 | BE-02 | P0 | B1: hapus `[DIAG]` dan log `req.user`/Authorization | Backend | Log tidak memuat data sensitif |
 | BE-03 | P0 | B2: `rechunk` admin-only | Backend | Student `403`, admin `200` |
-| BE-04 | P0 | B5: validasi `JWT_SECRET` + Gemini key saat module load | Backend | Env hilang → gagal cepat dengan pesan jelas |
+| BE-04 | P0 | B5: validasi `JWT_SECRET` + key provider AI aktif saat module load | Backend | Env hilang → gagal cepat dengan pesan jelas |
 | BE-05 | P1 | B4: toggle SSL DB via env | Backend | `DB_SSL=false` bisa connect Postgres lokal |
 | FE-01 | P0 | M1–M4: INTERNET, debug cleartext, Retrofit/OkHttp/serialization, `BuildConfig.API_BASE_URL` | Frontend | `assembleDebug` sukses; `/api/health` `200` dari emulator |
 | FE-02 | P0 | M5: `TokenStore` + `SessionManager` | Frontend | Token bertahan, terenkripsi, terhapus saat logout |

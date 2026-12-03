@@ -44,7 +44,7 @@ import com.chatbotai.mobile.ui.components.SectionLabel
 import com.chatbotai.mobile.ui.icons.NetbotIcons
 import com.chatbotai.mobile.ui.theme.ThemeMode
 
-private val languageOptions = listOf("English", "Bahasa Indonesia")
+private val languageOptions = listOf("Bahasa Indonesia", "English")
 
 @Composable
 fun SettingsScreen(
@@ -65,7 +65,7 @@ fun SettingsScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Settings",
+                title = "Pengaturan",
                 onBack = onBack,
                 onAction = {
                     Toast.makeText(context, "Bantuan belum tersedia di demo ini.", Toast.LENGTH_SHORT).show()
@@ -83,34 +83,34 @@ fun SettingsScreen(
                 .padding(horizontal = 24.dp),
         ) {
             Text(
-                text = "Make yourself at home.",
+                text = "Nyaman seperti di rumah.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
             )
 
-            SectionLabel(text = "Appearance")
+            SectionLabel(text = "Tampilan")
 
             Row(
                 modifier = Modifier.padding(top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemeCard(
-                    label = "Light",
+                    label = "Terang",
                     icon = NetbotIcons.Sun,
                     selected = settings.themeMode == ThemeMode.Light,
                     onClick = { onThemeChange(ThemeMode.Light) },
                     modifier = Modifier.weight(1f),
                 )
                 ThemeCard(
-                    label = "Dark",
+                    label = "Gelap",
                     icon = NetbotIcons.Moon,
                     selected = settings.themeMode == ThemeMode.Dark,
                     onClick = { onThemeChange(ThemeMode.Dark) },
                     modifier = Modifier.weight(1f),
                 )
                 ThemeCard(
-                    label = "System",
+                    label = "Sistem",
                     icon = NetbotIcons.Smartphone,
                     selected = settings.themeMode == ThemeMode.System,
                     onClick = { onThemeChange(ThemeMode.System) },
@@ -119,13 +119,13 @@ fun SettingsScreen(
             }
 
             SectionLabel(
-                text = "Your experience",
+                text = "Pengalamanmu",
                 modifier = Modifier.padding(top = 30.dp),
             )
 
             ToggleRow(
-                title = "Study reminders",
-                description = "A little encouragement to keep going",
+                title = "Pengingat belajar",
+                description = "Sedikit dorongan agar terus semangat",
                 checked = settings.studyReminders,
                 onCheckedChange = onStudyRemindersChange,
             )
@@ -133,8 +133,8 @@ fun SettingsScreen(
             NetbotDivider()
 
             ToggleRow(
-                title = "Save chat history",
-                description = "Return to your past conversations",
+                title = "Simpan riwayat chat",
+                description = "Kembali ke percakapan sebelumnya",
                 checked = settings.saveChatHistory,
                 onCheckedChange = onSaveHistoryChange,
             )
@@ -142,7 +142,7 @@ fun SettingsScreen(
             NetbotDivider()
 
             NetbotRow(
-                title = "Language",
+                title = "Bahasa",
                 onClick = { showLanguageDialog = true },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,12 +166,12 @@ fun SettingsScreen(
             NetbotDivider()
 
             SectionLabel(
-                text = "Account & support",
+                text = "Akun & dukungan",
                 modifier = Modifier.padding(top = 26.dp),
             )
 
             NetbotRow(
-                title = "Notifications",
+                title = "Notifikasi",
                 icon = NetbotIcons.MessageSquare,
                 prominent = true,
                 onClick = onOpenNotifications,
@@ -208,7 +208,7 @@ fun SettingsScreen(
             NetbotDivider()
 
             NetbotRow(
-                title = "Privacy & data",
+                title = "Privasi & data",
                 icon = NetbotIcons.Shield,
                 prominent = true,
                 onClick = {
@@ -219,7 +219,7 @@ fun SettingsScreen(
             NetbotDivider()
 
             NetbotRow(
-                title = "Help & feedback",
+                title = "Bantuan & masukan",
                 icon = NetbotIcons.CircleQuestionMark,
                 prominent = true,
                 onClick = {
@@ -236,14 +236,14 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Log out",
+                    text = "Keluar",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.clickable(onClick = onLogOut),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "NETBOT · v1.0",
+                    text = "SiRPS · v1.0",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -257,7 +257,7 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "Language",
+                    text = "Bahasa",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -289,7 +289,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
                     Text(
-                        text = "Close",
+                        text = "Tutup",
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }

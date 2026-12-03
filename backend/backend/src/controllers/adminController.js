@@ -1,6 +1,7 @@
 const { extractTextFromPdf } = require('../services/pdfService');
 const adminRepository = require('../repositories/adminRepository');
 const rpsTopicService = require('../services/rpsTopicService');
+const notificationService = require('../services/notificationService');
 
 const uploadRps = async (req, res) => {
   try {
@@ -26,6 +27,8 @@ const uploadRps = async (req, res) => {
     };
 
     const savedDoc = await adminRepository.saveRpsDocument(documentData);
+
+    await notificationService.notifyNewRps(originalname);
 
     // Fire-and-forget: parse topik dari RPS — tidak memblok response upload
     rpsTopicService.parseAndSaveTopics(savedDoc.id, extractedText).catch(err =>

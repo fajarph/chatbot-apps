@@ -1,4 +1,5 @@
 const materialService = require('../services/materialService');
+const notificationService = require('../services/notificationService');
 
 // POST /api/materials/upload
 const uploadMaterial = async (req, res) => {
@@ -16,6 +17,8 @@ const uploadMaterial = async (req, res) => {
       userId: req.user.id,
       conversationId: conversationId || null,
     });
+
+    await notificationService.notifyMaterialReady(req.user.id, result.material.title);
 
     res.status(201).json({
       success: true,
@@ -61,6 +64,58 @@ const uploadMaterial = async (req, res) => {
     }
 
     res.status(500).json({ success: false, message: 'Gagal menyimpan materi' });
+  }
+};
+
+// POST /api/materials/upload-image
+const uploadImageMaterial = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'File gambar wajib diupload (field: file)',
+      });
+    }
+
+    const { title, conversationId } = req.body;
+
+    const result = await materialService.uploadImageFile(req.file, title, {
+      userId: req.user.id,
+      conversationId: conversationId || null,
+    });
+
+    await notificationService.notifyMaterialReady(req.user.id, result.material.title);
+
+    res.status(201).json({
+      success: true,
+      material: {
+        id: result.material.id,
+        title: result.material.title,
+        filename: result.material.filename,
+        file_type: result.material.file_type,
+        file_path: result.material.file_path,
+        conversation_id: result.material.conversation_id,
+        uploaded_at: result.material.uploaded_at,
+        created_at: result.material.created_at,
+      },
+      conversationId: result.conversationId,
+      charactersExtracted: result.charactersExtracted,
+      chunksCreated: result.chunksCreated,
+    });
+  } catch (err) {
+    console.error('[Material] Upload image error:', err.message);
+
+    if (err.name === 'UploadLimitError') {
+      return res.status(429).json({ success: false, message: err.message });
+    }
+    if (err.name === 'ConversationNotFoundError') {
+      return res.status(404).json({ success: false, message: err.message });
+    }
+    if (/gambar|format|image/i.test(err.message)) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+
+    res.status(500).json({ success: false, message: 'Gagal menyimpan gambar' });
   }
 };
 
@@ -137,6 +192,7 @@ const rechunkMaterials = async (_req, res) => {
 
 module.exports = {
   uploadMaterial,
+  uploadImageMaterial,
   getMaterials,
   getMaterialById,
   deleteMaterial,

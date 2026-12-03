@@ -13,7 +13,7 @@ import com.chatbotai.mobile.ui.theme.Emerald
 import com.chatbotai.mobile.ui.theme.LimeGlow
 
 /**
- * The NETBOT mark: a lit sphere built from layered radial gradients so it stays
+ * The SiRPS mark: a lit sphere built from layered radial gradients so it stays
  * crisp at every size and in both themes.
  */
 @Composable

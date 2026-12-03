@@ -1,8 +1,8 @@
 # Setup Development
 
 Panduan ini menjelaskan cara menjalankan repo **apa adanya**: backend Express +
-PostgreSQL + Gemini di `backend/backend`, dan aplikasi Android Kotlin/Compose di
-`frontend`.
+PostgreSQL + penyedia AI (Gemini/DeepSeek) di `backend/backend`, dan aplikasi Android
+Kotlin/Compose di `frontend`.
 
 Dokumen terkait:
 
@@ -25,7 +25,7 @@ Dokumen terkait:
 | Node.js 18+ | Backend dan generator ikon | Ya, untuk backend | Versi 18+ disarankan karena `tools/gen-icons.mjs` memakai `fetch` global. Repo tidak mematok versi Node. |
 | npm | Install dependency backend | Ya | Ikut terpasang bersama Node.js. |
 | PostgreSQL | Database backend | Ya | Butuh server PostgreSQL dan `psql`. Tidak ada versi minimum yang dipatok repo; migrasi memakai `to_tsvector('indonesian', ...)` dan GIN index. Bisa memakai PostgreSQL lokal **atau** Neon (cloud) — lihat [`NEON-DBEAVER.md`](NEON-DBEAVER.md). |
-| Gemini API key | Fitur chat/AI | Ya, untuk fitur AI | Tanpa key, server tetap berjalan tetapi `POST /api/chat` mengembalikan 503. |
+| API key provider AI | Fitur chat/AI | Ya, untuk fitur AI | Isi key untuk provider yang dipilih `AI_PROVIDER`: `GEMINI_API_KEY_1` (Gemini, default) atau `DEEPSEEK_API_KEY` (DeepSeek). Tanpa key provider aktif, server tetap berjalan tetapi `POST /api/chat` mengembalikan 503. |
 | JDK 21 | Build aplikasi Android | Ya, untuk build Android | `frontend/gradle.properties` menunjuk ke JDK 21 Temurin. Build menargetkan bytecode Java 17. Gradle 8.7 tidak kompatibel dengan JDK 25 bawaan Android Studio. |
 | Android Studio | Membuka/menjalankan app | Ya, untuk Android | Gunakan versi yang mendukung AGP 8.6.0. |
 | Android SDK Platform 35 | Compile/target Android | Ya, untuk build Android | `compileSdk = 35`, `targetSdk = 35`, `minSdk = 24`. |
@@ -78,8 +78,14 @@ Isi minimal:
   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
   ```
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` — sesuai PostgreSQL lokal.
-- `GEMINI_API_KEY_1` — key Gemini. Bisa menambahkan `GEMINI_API_KEY_2`, dan
-  seterusnya; semua key bernomor dibaca dan dirotasi.
+- `AI_PROVIDER` — `gemini` (default) atau `deepseek`. Hanya provider aktif yang
+  divalidasi saat startup.
+- Key provider aktif:
+  - Gemini: `GEMINI_API_KEY_1`. Bisa menambahkan `GEMINI_API_KEY_2`, dan seterusnya;
+    semua key bernomor dibaca dan dirotasi.
+  - DeepSeek: `DEEPSEEK_API_KEY` (satu key, tanpa rotasi). Key API didapat dari
+    [platform.deepseek.com](https://platform.deepseek.com); langganan aplikasi chat
+    DeepSeek bukan akses API.
 
 Jangan commit `.env`. File itu sudah di-ignore.
 
@@ -132,10 +138,27 @@ npm start
 Default server:
 
 - Host: `0.0.0.0` (`HOST`)
-- Port: `5000` (`PORT`)
+- Port: `5001` pada `.env` proyek ini (default `.env.example`: `5000`)
 
-Tanpa `GEMINI_API_KEY_1`/`GEMINI_API_KEY`, server tetap start. Log akan menunjukkan
-`[Gemini] Loaded 0 API Keys`, dan permintaan chat akan gagal 503.
+Tanpa key untuk provider yang aktif (`GEMINI_API_KEY_1`/`GEMINI_API_KEY` saat
+`AI_PROVIDER=gemini`, atau `DEEPSEEK_API_KEY` saat `AI_PROVIDER=deepseek`), server
+tetap start. Log akan menunjukkan key yang gagal dimuat, dan permintaan chat akan
+gagal 503.
+
+### 2.6b Ngrok (domain tetap) untuk HP fisik
+
+Domain ngrok tetap proyek: `https://direction-stylishly-jubilant.ngrok-free.dev`.
+Tunnel diarahkan ke port backend di `.env` (5001):
+
+```powershell
+ngrok http 5001 --url https://direction-stylishly-jubilant.ngrok-free.dev
+```
+
+Atau satu perintah untuk semuanya (backend + ngrok + install APK):
+
+```powershell
+.\scripts\run-dev.ps1
+```
 
 ### 2.7 Verifikasi health check
 
@@ -195,7 +218,7 @@ Invoke-RestMethod -Method Post `
   -Body $chat
 ```
 
-Panggilan terakhir membutuhkan Gemini API key yang valid. Respons chat berisi
+Panggilan terakhir membutuhkan key provider AI yang valid. Respons chat berisi
 `reply`, `source`, `sessionTitle`, dan `references`.
 
 ### 2.9 Referensi environment
@@ -212,11 +235,18 @@ Nilai default di bawah adalah default di kode atau contoh di `.env.example`.
 | `DB_NAME` | Ya | — | Nama database. Contoh: `chatbot_jaringan`. Harus dibuat manual. |
 | `DB_USER` | Ya | — | User PostgreSQL. |
 | `DB_PASSWORD` | Ya | — | Password PostgreSQL. |
-| `GEMINI_API_KEY_1` | Ya untuk fitur AI | — | Key bernomor. Semua `GEMINI_API_KEY_<angka>` dibaca dan dirotasi. |
+| `AI_PROVIDER` | Tidak | `gemini` | `gemini` atau `deepseek`. Hanya provider yang aktif yang divalidasi saat startup. |
+| `GEMINI_API_KEY_1` | Ya bila `AI_PROVIDER=gemini` | — | Key bernomor. Semua `GEMINI_API_KEY_<angka>` dibaca dan dirotasi. |
 | `GEMINI_API_KEY` | Tidak | — | Fallback tanpa nomor, hanya dipakai jika tidak ada key bernomor sama sekali. |
 | `GEMINI_MODEL` | Tidak | `gemini-3.8-flash` | Nama model Gemini yang dipakai. Default ini berasal dari kode dan `.env.example`; pastikan nilainya adalah model yang benar-benar tersedia untuk API key Anda. |
 | `GEMINI_MAX_OUTPUT_TOKENS` | Tidak | `1024` | Batas token output per respons. |
 | `GEMINI_KEY_COOLDOWN_MS` | Tidak | `300000` | Cooldown key yang terkena kuota (5 menit). |
+| `DEEPSEEK_API_KEY` | Ya bila `AI_PROVIDER=deepseek` | — | Satu key, tanpa rotasi multi-key. |
+| `DEEPSEEK_BASE_URL` | Tidak | `https://api.deepseek.com` | Base URL API OpenAI-compatible; endpoint chat `/chat/completions`. |
+| `DEEPSEEK_MODEL` | Tidak | `deepseek-flash` | Alternatif: `deepseek-v4-pro`. |
+| `DEEPSEEK_MAX_OUTPUT_TOKENS` | Tidak | `1024` | Batas token output per respons. |
+| `DEEPSEEK_TIMEOUT_MS` | Tidak | `60000` | Timeout request ke DeepSeek. |
+| `DEEPSEEK_THINKING` | Tidak | `disabled` | `enabled`/`disabled`. API DeepSeek menyalakan thinking secara default; aplikasi mengirim `{ type: "disabled" }` agar respons cepat dan token output tidak habis untuk reasoning. |
 | `RAG_TOP_K` | Tidak | `5` | Limit default retrieval. Alur chat saat ini mengirim `RAG_MAX_REFERENCES` sebagai limit, jadi nilai ini tidak mengubah jumlah chunk pada chat. |
 | `RAG_MAX_REFERENCES` | Tidak | `3` | Jumlah referensi maksimal yang ditampilkan. |
 | `RAG_MIN_RANK_SCORE` | Tidak | `0.05` | Dibaca di `config/rag.js`, tetapi belum dipakai pipeline retrieval (filter saat ini memakai skor > 0). |
@@ -383,22 +413,27 @@ Anda. Jalankan ulang `.\gradlew.bat :app:assembleDebug`.
 ### (d) Chat mengembalikan 503
 
 **Gejala:** `POST /api/chat` mengembalikan status 503 dengan pesan publik bahwa
-semua key AI sedang sibuk/kuota habis. Pesan itu generik, jadi penyebab sebenarnya
+layanan AI sedang sibuk/kuota habis. Pesan itu generik, jadi penyebab sebenarnya
 harus dibaca dari log server, bukan dari respons HTTP.
 
 **Kemungkinan penyebab:**
 
-- Tidak ada key Gemini yang terbaca. Cek log startup `[Gemini] Loaded 0 API Keys`.
+- `AI_PROVIDER` tidak cocok dengan key yang diisi (mis. `AI_PROVIDER=deepseek`
+  tetapi hanya `GEMINI_API_KEY_*` yang terisi, atau sebaliknya).
+- Key provider aktif tidak terbaca. Untuk Gemini, cek log startup
+  `[Gemini] Loaded 0 API Keys`.
 - Placeholder `your_key_here` dari `.env.example` belum diganti. Nilai itu tetap
   terbaca sebagai key, lalu permintaan AI gagal karena key dianggap tidak valid.
-- Semua key sedang ditandai tidak tersedia sementara setelah error kuota/API.
-  Cooldown default 5 menit (`GEMINI_KEY_COOLDOWN_MS`).
+- Untuk Gemini: semua key sedang ditandai tidak tersedia sementara setelah error
+  kuota/API. Cooldown default 5 menit (`GEMINI_KEY_COOLDOWN_MS`).
+- Untuk DeepSeek: key tidak valid, kuota habis, atau request melewati
+  `DEEPSEEK_TIMEOUT_MS` (default 60 detik).
 - Key tidak valid atau tidak punya akses ke model yang dipilih.
 
 **Pemeriksaan:** login, lalu panggil `GET /api/system/ai-status` dengan header
-`Authorization: Bearer <token>`. Respons berisi `totalKeys`, `available`,
-`unavailable`, dan `currentKey`. Periksa juga nilai `GEMINI_MODEL` dan isi
-`.env`.
+`Authorization: Bearer <token>`. Respons berisi `provider`, `model`, `totalKeys`,
+`available`, `unavailable`, dan `currentKey`. Periksa juga nilai `AI_PROVIDER`,
+model provider aktif, dan isi `.env`.
 
 ### (e) Port 5000 sudah dipakai
 
@@ -469,9 +504,9 @@ Langkah deploy:
 2. Set **Root Directory** ke `backend/backend`.
 3. Set environment variable di dashboard Vercel (Production dan Preview):
    `JWT_SECRET`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
-   `GEMINI_API_KEY_1` (atau key bernomor lain), dan variabel opsional yang
-   dibutuhkan. `PORT` dan `HOST` tidak dipakai karena serverless tidak memanggil
-   `app.listen`.
+   `AI_PROVIDER`, key provider aktif (`GEMINI_API_KEY_1` atau `DEEPSEEK_API_KEY`),
+   dan variabel opsional yang dibutuhkan. `PORT` dan `HOST` tidak dipakai karena
+   serverless tidak memanggil `app.listen`.
 4. Deploy. Vercel akan memakai `api/index.js` sebagai function.
 5. Verifikasi:
 

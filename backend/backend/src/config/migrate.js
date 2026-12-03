@@ -73,6 +73,13 @@ const migrate = async () => {
         WHERE client_message_id IS NOT NULL AND sender = 'bot';
     `);
 
+    // Sitasi jawaban AI disimpan per pesan agar tetap tampil saat sesi dibuka
+    // ulang. Sebelumnya source/references hanya ada di response POST /api/chat.
+    await client.query(`
+      ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS source VARCHAR(20);
+      ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS "references" JSONB;
+    `);
+
     // Index untuk performa query
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_id ON chat_sessions(user_id);
@@ -242,6 +249,24 @@ const migrate = async () => {
 
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_rps_topics_document_id ON rps_topics(rps_document_id);
+    `);
+
+    // Notifikasi in-app per user (materi selesai diproses, RPS baru, sapaan).
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type VARCHAR(40) NOT NULL DEFAULT 'general',
+        title VARCHAR(160) NOT NULL,
+        body TEXT,
+        data JSONB,
+        is_read BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_created
+        ON notifications(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_unread
+        ON notifications(user_id) WHERE is_read = FALSE;
     `);
 
     console.log('✅ Migrasi database selesai!');

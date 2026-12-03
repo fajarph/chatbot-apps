@@ -14,86 +14,86 @@ import com.chatbotai.mobile.data.model.SearchHit
 object MockData {
 
     val suggestions = listOf(
-        "Explain the OSI model simply",
-        "How does TCP differ from UDP?",
-        "Help me practice subnetting",
+        "Jelaskan model OSI dengan sederhana",
+        "Apa beda TCP dan UDP?",
+        "Bantu aku latihan subnetting",
     )
 
     private val tcpThread = listOf(
-        ChatMessage(role = MessageRole.User, text = "How does TCP differ from UDP?"),
+        ChatMessage(role = MessageRole.User, text = "Apa beda TCP dan UDP?"),
         ChatMessage(
             role = MessageRole.Assistant,
             text = """
-                ## Reliability or speed?
-                Both carry data between applications, but they make different trade-offs.
+                ## Keandalan atau kecepatan?
+                Keduanya mengantar data antar aplikasi, tapi dengan kompromi yang berbeda.
 
-                **TCP · reliable and ordered**
-                Establishes a connection, retries lost data and delivers bytes in order. Used for web pages and file transfers.
+                **TCP · andal dan berurutan**
+                Membuka koneksi, mengulang data yang hilang, dan mengantar byte sesuai urutan. Dipakai untuk halaman web dan transfer file.
 
-                **UDP · lightweight datagrams**
-                No built-in delivery or ordering guarantees. Useful for live calls and games where low latency matters.
+                **UDP · datagram ringan**
+                Tidak ada jaminan pengiriman atau urutan bawaan. Cocok untuk panggilan langsung dan game yang butuh latensi rendah.
 
-                Think of TCP as tracked delivery; UDP as a live announcement.
+                Anggap TCP seperti kiriman paket yang dilacak; UDP seperti pengumuman langsung.
             """.trimIndent(),
         ),
     )
 
     val conversations = listOf(
         Conversation(
-            title = "TCP vs UDP, explained",
-            preview = "Reliability or speed? Let's compare.",
-            time = "10:24 AM",
-            group = "Today",
+            title = "TCP vs UDP, dijelaskan",
+            preview = "Keandalan atau kecepatan? Yuk bandingkan.",
+            time = "10.24",
+            group = "Hari ini",
             thread = tcpThread,
         ),
         Conversation(
-            title = "Making sense of subnetting",
-            preview = "A /26 splits a /24 into four equal subnets.",
-            time = "9:12 AM",
-            group = "Today",
+            title = "Memahami subnetting",
+            preview = "Sebuah /26 membagi /24 jadi empat subnet sama besar.",
+            time = "09.12",
+            group = "Hari ini",
             thread = listOf(
                 ChatMessage(
                     role = MessageRole.User,
-                    text = "Can you split 192.168.1.0/24 into four equal subnets?",
+                    text = "Bisa bagi 192.168.1.0/24 jadi empat subnet sama besar?",
                 ),
                 ChatMessage(
                     role = MessageRole.Assistant,
                     text = """
-                        ## Four equal subnets
-                        Borrow two host bits to create four /26 networks.
+                        ## Empat subnet sama besar
+                        Pinjam dua bit host untuk membuat empat jaringan /26.
 
                         **192.168.1.0/26**
-                        Hosts .1 to .62
+                        Host .1 sampai .62
 
                         **192.168.1.64/26**
-                        Hosts .65 to .126
+                        Host .65 sampai .126
 
                         **192.168.1.128/26**
-                        Hosts .129 to .190
+                        Host .129 sampai .190
 
                         **192.168.1.192/26**
-                        Hosts .193 to .254
+                        Host .193 sampai .254
                     """.trimIndent(),
                 ),
             ),
         ),
         Conversation(
-            title = "The seven OSI layers",
-            preview = "From physical signals to applications.",
-            time = "4:32 PM",
-            group = "Yesterday",
+            title = "Tujuh lapisan OSI",
+            preview = "Dari sinyal fisik sampai aplikasi.",
+            time = "16.32",
+            group = "Kemarin",
         ),
         Conversation(
-            title = "What does a router do?",
-            preview = "Forwarding packets between networks.",
-            time = "2:08 PM",
-            group = "Yesterday",
+            title = "Apa fungsi router?",
+            preview = "Meneruskan packet antar jaringan.",
+            time = "14.08",
+            group = "Kemarin",
         ),
         Conversation(
-            title = "A quick security refresher",
-            preview = "Start with confidentiality, integrity and availability.",
-            time = "11:40 AM",
-            group = "Yesterday",
+            title = "Kilas balik keamanan singkat",
+            preview = "Mulai dari kerahasiaan, integritas, dan ketersediaan.",
+            time = "11.40",
+            group = "Kemarin",
         ),
     )
 
@@ -101,37 +101,37 @@ object MockData {
     val searchHits = listOf(
         SearchHit(
             id = "hit-subnetting",
-            title = "Making sense of subnetting",
-            snippet = "A /26 subnet has 64 addresses; 62 are usually usable host addresses.",
-            meta = "Today · 9:12 AM",
+            title = "Memahami subnetting",
+            snippet = "Subnet /26 punya 64 alamat; biasanya 62 yang bisa dipakai sebagai alamat host.",
+            meta = "Hari ini · 09.12",
             conversation = conversations[1],
         ),
         SearchHit(
             id = "hit-cidr",
-            title = "Practice with CIDR",
-            snippet = "Splitting a /24 into four equal subnets gives four /26 networks.",
-            meta = "Monday · 3:18 PM",
+            title = "Latihan CIDR",
+            snippet = "Membagi /24 jadi empat subnet sama besar menghasilkan empat jaringan /26.",
+            meta = "Senin · 15.18",
             conversation = Conversation(
-                title = "Practice with CIDR",
-                preview = "Splitting a /24 into four equal subnets gives four /26 networks.",
-                time = "3:18 PM",
-                group = "Monday",
+                title = "Latihan CIDR",
+                preview = "Membagi /24 jadi empat subnet sama besar menghasilkan empat jaringan /26.",
+                time = "15.18",
+                group = "Senin",
                 thread = listOf(
                     ChatMessage(
                         role = MessageRole.User,
-                        text = "Can we practice CIDR with a /24?",
+                        text = "Bisa latihan CIDR pakai /24?",
                     ),
                     ChatMessage(
                         role = MessageRole.Assistant,
                         text = """
-                            ## Start with the block size
-                            A /24 leaves eight host bits, so each subnet holds 256 addresses.
+                            ## Mulai dari ukuran blok
+                            /24 menyisakan delapan bit host, jadi tiap subnet memuat 256 alamat.
 
-                            **Borrow two bits**
-                            Four /26 networks, 64 addresses each.
+                            **Pinjam dua bit**
+                            Empat jaringan /26, masing-masing 64 alamat.
 
-                            **Borrow three bits**
-                            Eight /27 networks, 32 addresses each.
+                            **Pinjam tiga bit**
+                            Delapan jaringan /27, masing-masing 32 alamat.
                         """.trimIndent(),
                     ),
                 ),
@@ -139,30 +139,30 @@ object MockData {
         ),
         SearchHit(
             id = "hit-ip-basics",
-            title = "IP addressing basics",
-            snippet = "The subnet mask marks which bits identify the network.",
-            meta = "Last week · 10:06 AM",
+            title = "Dasar-dasar pengalamatan IP",
+            snippet = "Subnet mask menandai bit mana yang menunjukkan jaringan.",
+            meta = "Minggu lalu · 10.06",
             conversation = Conversation(
-                title = "IP addressing basics",
-                preview = "The subnet mask marks which bits identify the network.",
-                time = "10:06 AM",
-                group = "Last week",
+                title = "Dasar-dasar pengalamatan IP",
+                preview = "Subnet mask menandai bit mana yang menunjukkan jaringan.",
+                time = "10.06",
+                group = "Minggu lalu",
                 thread = listOf(
                     ChatMessage(
                         role = MessageRole.User,
-                        text = "What does a subnet mask actually do?",
+                        text = "Sebenarnya subnet mask itu buat apa?",
                     ),
                     ChatMessage(
                         role = MessageRole.Assistant,
                         text = """
-                            ## Splitting network from host
-                            The mask is a run of ones followed by zeros. The ones mark the network bits.
+                            ## Memisahkan jaringan dari host
+                            Mask adalah deretan angka satu diikuti nol. Angka satu menandai bit jaringan.
 
                             **/24 · 255.255.255.0**
-                            The first three octets identify the network.
+                            Tiga oktet pertama menunjukkan jaringan.
 
                             **/26 · 255.255.255.192**
-                            Two extra bits create four smaller networks.
+                            Dua bit tambahan membuat empat jaringan yang lebih kecil.
                         """.trimIndent(),
                     ),
                 ),
@@ -171,22 +171,22 @@ object MockData {
     )
 
     private val osiSections = listOf(
-        MaterialSection(7, "Application", "Network services for applications"),
-        MaterialSection(6, "Presentation", "Data formats, encoding and encryption"),
-        MaterialSection(5, "Session", "Establishes and manages sessions"),
-        MaterialSection(4, "Transport", "End-to-end delivery and ports"),
-        MaterialSection(3, "Network", "Logical addressing and routing"),
-        MaterialSection(2, "Data link", "Frames and local-link delivery"),
-        MaterialSection(1, "Physical", "Bits as electrical, optical or radio signals"),
+        MaterialSection(7, "Aplikasi", "Layanan jaringan untuk aplikasi"),
+        MaterialSection(6, "Presentasi", "Format data, encoding, dan enkripsi"),
+        MaterialSection(5, "Sesi", "Membuka dan mengelola sesi"),
+        MaterialSection(4, "Transport", "Pengiriman end-to-end dan port"),
+        MaterialSection(3, "Jaringan", "Pengalamatan logis dan routing"),
+        MaterialSection(2, "Data link", "Frame dan pengiriman di link lokal"),
+        MaterialSection(1, "Fisik", "Bit sebagai sinyal listrik, optik, atau radio"),
     )
 
     val materials = listOf(
         Material(
             id = "osi-model",
-            title = "OSI Model",
-            subtitle = "7 layers · 6 min read",
-            summary = "Seven layers. One useful way to understand how data moves through a network.",
-            intro = "The OSI model is a conceptual framework. Each layer has a different job, from signals on a cable to services an app uses.",
+            title = "Model OSI",
+            subtitle = "7 lapisan · baca 6 menit",
+            summary = "Tujuh lapisan. Satu cara berguna untuk memahami bagaimana data bergerak di jaringan.",
+            intro = "Model OSI adalah kerangka konseptual. Tiap lapisan punya tugas berbeda, mulai dari sinyal di kabel sampai layanan yang dipakai aplikasi.",
             icon = MaterialIcon.Layers,
             sections = osiSections,
             readMinutes = 6,
@@ -194,71 +194,71 @@ object MockData {
         Material(
             id = "tcp-ip",
             title = "TCP/IP",
-            subtitle = "Protocols & transport · 5 min read",
-            summary = "The practical stack the internet actually runs on.",
-            intro = "TCP/IP groups protocols into four layers and is the model behind most real traffic today.",
+            subtitle = "Protokol & transport · baca 5 menit",
+            summary = "Tumpukan praktis yang sebenarnya menjalankan internet.",
+            intro = "TCP/IP mengelompokkan protokol ke dalam empat lapisan dan jadi model di balik sebagian besar trafik nyata saat ini.",
             icon = MaterialIcon.Network,
             sections = listOf(
-                MaterialSection(4, "Application", "HTTP, DNS, SMTP and friends"),
-                MaterialSection(3, "Transport", "TCP and UDP delivery"),
-                MaterialSection(2, "Internet", "IP addressing and routing"),
-                MaterialSection(1, "Network access", "Frames on the local link"),
+                MaterialSection(4, "Aplikasi", "HTTP, DNS, SMTP, dan kawan-kawan"),
+                MaterialSection(3, "Transport", "Pengiriman TCP dan UDP"),
+                MaterialSection(2, "Internet", "Pengalamatan IP dan routing"),
+                MaterialSection(1, "Akses jaringan", "Frame di link lokal"),
             ),
             readMinutes = 5,
         ),
         Material(
             id = "ip-addressing",
-            title = "IP Addressing",
-            subtitle = "IPv4 & IPv6 · 7 min read",
-            summary = "How devices get an identity on a network.",
-            intro = "An IP address identifies an interface on a network. IPv4 uses 32 bits; IPv6 uses 128.",
+            title = "Pengalamatan IP",
+            subtitle = "IPv4 & IPv6 · baca 7 menit",
+            summary = "Bagaimana perangkat mendapat identitas di jaringan.",
+            intro = "Alamat IP mengidentifikasi satu antarmuka di jaringan. IPv4 memakai 32 bit; IPv6 memakai 128.",
             icon = MaterialIcon.MapPin,
             sections = listOf(
-                MaterialSection(3, "Network and host", "The mask splits the address"),
-                MaterialSection(2, "Private ranges", "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"),
-                MaterialSection(1, "IPv6", "Eight groups of four hex digits"),
+                MaterialSection(3, "Jaringan dan host", "Mask memisahkan bagian alamat"),
+                MaterialSection(2, "Rentang privat", "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"),
+                MaterialSection(1, "IPv6", "Delapan grup berisi empat digit hex"),
             ),
             readMinutes = 7,
         ),
         Material(
             id = "subnetting",
             title = "Subnetting",
-            subtitle = "Masks & CIDR · 8 min read",
-            summary = "Splitting one network into smaller, deliberate ones.",
-            intro = "Subnetting borrows host bits to create more networks with fewer hosts each.",
+            subtitle = "Mask & CIDR · baca 8 menit",
+            summary = "Membagi satu jaringan jadi jaringan lebih kecil yang terencana.",
+            intro = "Subnetting meminjam bit host untuk membuat lebih banyak jaringan dengan host yang lebih sedikit per jaringan.",
             icon = MaterialIcon.Subnetting,
             sections = listOf(
-                MaterialSection(3, "CIDR notation", "/26 means 26 network bits"),
-                MaterialSection(2, "Usable hosts", "2^host bits minus two"),
-                MaterialSection(1, "Practice", "Split a /24 into four /26 networks"),
+                MaterialSection(3, "Notasi CIDR", "/26 artinya 26 bit jaringan"),
+                MaterialSection(2, "Host yang bisa dipakai", "2^bit host dikurangi dua"),
+                MaterialSection(1, "Latihan", "Bagi /24 jadi empat jaringan /26"),
             ),
             readMinutes = 8,
         ),
         Material(
             id = "routing",
-            title = "Routing",
-            subtitle = "Paths & forwarding · 6 min read",
-            summary = "How packets find their way between networks.",
-            intro = "Routers forward packets using a routing table built from connected, static and dynamic routes.",
+            title = "Perutean",
+            subtitle = "Rute & penerusan · baca 6 menit",
+            summary = "Bagaimana packet menemukan jalannya antar jaringan.",
+            intro = "Router meneruskan packet memakai tabel routing yang dibangun dari rute terhubung, statis, dan dinamis.",
             icon = MaterialIcon.Route,
             sections = listOf(
-                MaterialSection(3, "Longest prefix", "The most specific route wins"),
-                MaterialSection(2, "Metrics", "Hops, bandwidth, delay"),
-                MaterialSection(1, "Default route", "0.0.0.0/0 catches the rest"),
+                MaterialSection(3, "Prefix terpanjang", "Rute paling spesifik yang menang"),
+                MaterialSection(2, "Metrik", "Hop, bandwidth, delay"),
+                MaterialSection(1, "Rute default", "0.0.0.0/0 menangkap sisanya"),
             ),
             readMinutes = 6,
         ),
         Material(
             id = "network-security",
-            title = "Network Security",
-            subtitle = "Threats & defenses · 7 min read",
-            summary = "Confidentiality, integrity and availability in practice.",
-            intro = "Security starts with knowing what you are protecting and who can reach it.",
+            title = "Keamanan Jaringan",
+            subtitle = "Ancaman & pertahanan · baca 7 menit",
+            summary = "Kerahasiaan, integritas, dan ketersediaan dalam praktik.",
+            intro = "Keamanan dimulai dari tahu apa yang kamu lindungi dan siapa yang bisa mengaksesnya.",
             icon = MaterialIcon.Security,
             sections = listOf(
-                MaterialSection(3, "Segmentation", "Limit what can talk to what"),
-                MaterialSection(2, "Encryption", "Protect data in transit"),
-                MaterialSection(1, "Monitoring", "Notice changes early"),
+                MaterialSection(3, "Segmentasi", "Batasi apa yang boleh bicara dengan apa"),
+                MaterialSection(2, "Enkripsi", "Lindungi data saat transit"),
+                MaterialSection(1, "Pemantauan", "Kenali perubahan lebih awal"),
             ),
             readMinutes = 7,
         ),
@@ -267,25 +267,25 @@ object MockData {
     val notifications = listOf(
         AppNotification(
             id = "n1",
-            title = "Add your learning plan",
-            body = "No RPS uploaded. Connect your plan when you're ready for course-specific context.",
-            time = "Just now",
+            title = "Tambahkan rencana belajarmu",
+            body = "RPS belum diunggah. Hubungkan rencanamu saat siap untuk konteks khusus mata kuliah.",
+            time = "Baru saja",
             unread = true,
             icon = NotificationIcon.FilePlus,
         ),
         AppNotification(
             id = "n2",
-            title = "A little practice goes a long way",
-            body = "Try explaining a subnet mask in your own words. NETBOT can help you work through it.",
-            time = "Today · 9:00 AM",
+            title = "Sedikit latihan, hasil besar",
+            body = "Coba jelaskan subnet mask dengan kata-katamu sendiri. SiRPS bisa bantu menuntaskan.",
+            time = "Hari ini · 09.00",
             unread = true,
             icon = NotificationIcon.Sparkles,
         ),
         AppNotification(
             id = "n3",
-            title = "Your space for questions",
-            body = "Explore the general networking guides or start your first conversation.",
-            time = "Yesterday · 4:30 PM",
+            title = "Ruangmu untuk bertanya",
+            body = "Jelajahi panduan jaringan umum atau mulai percakapan pertamamu.",
+            time = "Kemarin · 16.30",
             unread = false,
             icon = NotificationIcon.MessageSquare,
         ),

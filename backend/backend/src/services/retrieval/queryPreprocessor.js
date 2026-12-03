@@ -21,16 +21,41 @@ const SLIDE_PATTERNS = [
   /no\.?\s*(\d+)/i,
 ];
 
-const detectSlideNumber = (query) => {
-  for (const pattern of SLIDE_PATTERNS) {
-    const match = query.match(pattern);
-    if (match?.[1]) {
-      const num = parseInt(match[1], 10);
-      if (Number.isInteger(num) && num > 0) return num;
+const SLIDE_LIST_PATTERN =
+  /(?:slide|halaman|page)\s*[#.:]?\s*(\d+(?:\s*(?:dan|&|,|\/|-|s\.?d\.?)\s*\d+)*)/gi;
+
+/** Semua nomor slide yang disebut, mis. "slide 17 dan 18" → [17, 18]. */
+const detectSlideNumbers = (query) => {
+  const numbers = [];
+  const listPattern = new RegExp(SLIDE_LIST_PATTERN.source, 'gi');
+  let match;
+
+  while ((match = listPattern.exec(query)) !== null) {
+    (match[1].match(/\d+/g) || []).forEach((value) => {
+      const num = parseInt(value, 10);
+      if (Number.isInteger(num) && num > 0 && num <= 500) {
+        numbers.push(num);
+      }
+    });
+  }
+
+  if (numbers.length === 0) {
+    for (const pattern of SLIDE_PATTERNS) {
+      const single = query.match(pattern);
+      if (single?.[1]) {
+        const num = parseInt(single[1], 10);
+        if (Number.isInteger(num) && num > 0) {
+          numbers.push(num);
+          break;
+        }
+      }
     }
   }
-  return null;
+
+  return [...new Set(numbers)];
 };
+
+const detectSlideNumber = (query) => detectSlideNumbers(query)[0] ?? null;
 
 const extractKeywords = (query) => {
   const withoutSlide = query
@@ -78,7 +103,8 @@ const extractPhrases = (query) => {
 
 const preprocessQuery = (query) => {
   const original = query.trim();
-  const slideNumber = detectSlideNumber(original);
+  const slideNumbers = detectSlideNumbers(original);
+  const slideNumber = slideNumbers[0] ?? null;
   const keywords = extractKeywords(original);
   const phrases = extractPhrases(original);
   const synonymTerms = expandSynonyms(original);
@@ -98,6 +124,7 @@ const preprocessQuery = (query) => {
   return {
     original,
     slideNumber,
+    slideNumbers,
     keywords,
     phrases,
     synonymTerms,
@@ -110,6 +137,7 @@ const preprocessQuery = (query) => {
 module.exports = {
   STOP_WORDS,
   detectSlideNumber,
+  detectSlideNumbers,
   extractKeywords,
   extractPhrases,
   preprocessQuery,

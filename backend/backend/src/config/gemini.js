@@ -1,8 +1,8 @@
 require('dotenv').config();
 
 const keyManager = require('../services/gemini/keyManager');
-
-const SAFE_AI_MESSAGE = 'Terjadi masalah saat menghubungi layanan AI.';
+// Sumber tunggal pesan aman AI; re-export agar import lama tetap valid.
+const { SAFE_AI_MESSAGE } = require('./ai');
 
 const geminiConfig = {
   model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',

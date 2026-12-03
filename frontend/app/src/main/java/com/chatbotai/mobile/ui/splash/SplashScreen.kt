@@ -41,14 +41,14 @@ fun SplashScreen(
             NetbotOrb(size = 150.dp)
             Spacer(Modifier.height(48.dp))
             Text(
-                text = "NETBOT",
+                text = "SiRPS",
                 style = MaterialTheme.typography.displaySmall,
                 letterSpacing = 9.sp,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "A little clarity. A lot of possibility.",
+                text = "Sedikit kejelasan. Banyak kemungkinan.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -56,7 +56,7 @@ fun SplashScreen(
             if (showRetry) {
                 Spacer(Modifier.height(32.dp))
                 Text(
-                    text = "Tidak dapat menghubungi server. Periksa koneksi Anda.",
+                    text = "Tidak dapat menghubungi server. Periksa koneksimu.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -71,7 +71,7 @@ fun SplashScreen(
         }
 
         Text(
-            text = "YOUR AI CAMPUS LEARNING ASSISTANT",
+            text = "ASISTEN BELAJAR AI KAMPUSMU",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 1.6.sp,

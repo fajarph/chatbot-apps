@@ -18,7 +18,36 @@ data class ChatSession(
     val title: String,
     val group: String,
     val time: String,
+    val preview: String = "",
 )
+
+/**
+ * Satu hasil pencarian pesan dari `GET /api/chats/search`. Grup/jam diturunkan
+ * dari `created_at` pesan agar baris hasil bisa menampilkan konteks waktu.
+ */
+data class MessageSearchHit(
+    val messageId: Long,
+    val sessionId: Long,
+    val sessionTitle: String,
+    val snippet: String,
+    val group: String = "",
+    val time: String = "",
+) {
+    val meta: String
+        get() = listOf(group, time).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+/** Topik RPS yang bisa dipilih sebagai konteks chat. */
+data class RpsTopic(
+    val id: Long,
+    val title: String,
+    val meetingNumber: Int?,
+    val subCpmk: String?,
+) {
+    /** Label untuk chip, mis. "Pertemuan 12 · Komunikasi Data…". */
+    val label: String
+        get() = meetingNumber?.let { "Pertemuan $it · $title" } ?: title
+}
 
 // java.time butuh minSdk 26, sedangkan aplikasi ini minSdk 24 tanpa desugaring:
 // pakai SimpleDateFormat. Pola `XXX` (offset `Z`) tersedia sejak API 24.
@@ -32,15 +61,15 @@ private val TIME_FORMAT = "HH:mm"
 /**
  * Label grup + jam dari timestamp ISO-8601 `updated_at`.
  * Timestamp yang tidak terbaca tidak menghentikan layar riwayat: hasilnya
- * `"Earlier"` tanpa jam.
+ * `"Sebelumnya"` tanpa jam.
  */
 fun sessionLabels(updatedAt: String?): Pair<String, String> {
-    val date = parseIsoTimestamp(updatedAt) ?: return "Earlier" to ""
+    val date = parseIsoTimestamp(updatedAt) ?: return "Sebelumnya" to ""
     return dayGroup(date) to formatTime(date)
 }
 
 /** Label untuk sesi yang baru dipakai di perangkat ini (tanpa menunggu refresh). */
-fun currentSessionLabels(): Pair<String, String> = "Today" to formatTime(Date())
+fun currentSessionLabels(): Pair<String, String> = "Hari ini" to formatTime(Date())
 
 private fun parseIsoTimestamp(value: String?): Date? {
     if (value.isNullOrBlank()) return null
@@ -59,13 +88,13 @@ private fun dayGroup(date: Date): String {
     val today = Calendar.getInstance()
     val sameYear = target.get(Calendar.YEAR) == today.get(Calendar.YEAR)
     if (sameYear && target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-        return "Today"
+        return "Hari ini"
     }
     today.add(Calendar.DAY_OF_YEAR, -1)
     if (sameYear && target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-        return "Yesterday"
+        return "Kemarin"
     }
-    return SimpleDateFormat("d MMM yyyy", Locale.US).format(date)
+    return SimpleDateFormat("d MMM yyyy", Locale("id", "ID")).format(date)
 }
 
 private fun formatTime(date: Date): String =

@@ -52,7 +52,7 @@ fun LoginScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Your account",
+                title = "Akunmu",
                 onBack = onBack,
                 onAction = onHelp,
                 actionIcon = NetbotIcons.CircleQuestionMark,
@@ -71,20 +71,20 @@ fun LoginScreen(
             NetbotOrb(size = 56.dp, modifier = Modifier.padding(top = 16.dp))
             Spacer(Modifier.height(28.dp))
             Text(
-                text = "Good to see you.",
+                text = "Senang melihatmu lagi.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Log in and make room for your next idea.",
+                text = "Masuk dan siapkan ruang untuk ide berikutnya.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(28.dp))
             NetbotTextField(
-                label = "Email address",
+                label = "Alamat email",
                 value = email,
                 onValueChange = { email = it },
                 placeholder = "alex.morgan@example.com",
@@ -93,10 +93,10 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(18.dp))
             NetbotTextField(
-                label = "Password",
+                label = "Kata sandi",
                 value = password,
                 onValueChange = { password = it },
-                placeholder = "Your password",
+                placeholder = "Kata sandi kamu",
                 icon = if (passwordVisible) NetbotIcons.Eye else NetbotIcons.EyeOff,
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
@@ -119,7 +119,7 @@ fun LoginScreen(
                 horizontalArrangement = Arrangement.End,
             ) {
                 Text(
-                    text = "Forgot password?",
+                    text = "Lupa kata sandi?",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.clickable(onClick = onForgotPassword),
@@ -136,7 +136,7 @@ fun LoginScreen(
                 )
             }
             NetbotButton(
-                text = if (isSubmitting) "Memproses..." else "Log in",
+                text = if (isSubmitting) "Memproses..." else "Masuk",
                 onClick = { onLogIn(email, password) },
                 icon = NetbotIcons.ArrowRight,
                 enabled = email.isNotBlank() && password.isNotBlank() && !isSubmitting,
@@ -148,12 +148,12 @@ fun LoginScreen(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = "New to NETBOT? ",
+                    text = "Baru di SiRPS? ",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Create an account",
+                    text = "Buat akun",
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.clickable(onClick = onCreateAccount),
@@ -163,7 +163,7 @@ fun LoginScreen(
 
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
             Text(
-                text = "Demo account details are illustrative.",
+                text = "Detail akun demo hanya ilustrasi.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -171,7 +171,7 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "By continuing, you agree to our Terms & Privacy Policy.",
+                text = "Dengan melanjutkan, kamu menyetujui Syarat & Kebijakan Privasi kami.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

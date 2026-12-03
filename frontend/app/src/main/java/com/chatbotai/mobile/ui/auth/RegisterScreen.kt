@@ -58,7 +58,7 @@ fun RegisterScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Create account",
+                title = "Buat akun",
                 onBack = onBack,
                 onAction = onHelp,
                 actionIcon = NetbotIcons.CircleQuestionMark,
@@ -76,20 +76,20 @@ fun RegisterScreen(
         ) {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Your next chapter starts here.",
+                text = "Babak berikutnya dimulai di sini.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "A space for curiosity, built around you.",
+                text = "Ruang untuk rasa ingin tahu, dirancang untukmu.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(24.dp))
             NetbotTextField(
-                label = "Full name",
+                label = "Nama lengkap",
                 value = name,
                 onValueChange = { name = it },
                 placeholder = "Alex Morgan",
@@ -97,7 +97,7 @@ fun RegisterScreen(
             )
             Spacer(Modifier.height(16.dp))
             NetbotTextField(
-                label = "Email address",
+                label = "Alamat email",
                 value = email,
                 onValueChange = { email = it },
                 placeholder = "alex.morgan@example.com",
@@ -106,10 +106,10 @@ fun RegisterScreen(
             )
             Spacer(Modifier.height(16.dp))
             NetbotTextField(
-                label = "Password",
+                label = "Kata sandi",
                 value = password,
                 onValueChange = { password = it },
-                placeholder = "Create a strong password",
+                placeholder = "Buat kata sandi yang kuat",
                 icon = if (passwordVisible) NetbotIcons.Eye else NetbotIcons.EyeOff,
                 visualTransformation = if (passwordVisible) {
                     VisualTransformation.None
@@ -125,7 +125,7 @@ fun RegisterScreen(
                 },
             )
             Text(
-                text = "Use at least 8 characters, including a number.",
+                text = "Gunakan minimal 8 karakter, termasuk angka.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
@@ -172,7 +172,7 @@ fun RegisterScreen(
                     }
                 }
                 Text(
-                    text = "I agree to the Terms of Service and Privacy Policy.",
+                    text = "Saya setuju dengan Ketentuan Layanan dan Kebijakan Privasi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -188,7 +188,7 @@ fun RegisterScreen(
                 )
             }
             NetbotButton(
-                text = if (isSubmitting) "Memproses..." else "Create account",
+                text = if (isSubmitting) "Memproses..." else "Buat akun",
                 onClick = { onCreateAccount(name, email, password) },
                 icon = NetbotIcons.ArrowRight,
                 enabled = name.isNotBlank() && email.isNotBlank() &&
@@ -196,7 +196,7 @@ fun RegisterScreen(
             )
 
             Text(
-                text = "Your learning journey stays yours.",
+                text = "Perjalanan belajarmu tetap milikmu.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -208,8 +208,8 @@ fun RegisterScreen(
 
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
             AuthLinkRow(
-                leading = "Already have an account? ",
-                action = "Log in",
+                leading = "Sudah punya akun? ",
+                action = "Masuk",
                 onClick = onLogIn,
             )
         }

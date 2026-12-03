@@ -38,16 +38,14 @@ fun ChatWelcome(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RpsBadge(modifier = Modifier.padding(top = 14.dp))
-
-        Spacer(Modifier.height(46.dp))
+        Spacer(Modifier.height(24.dp))
 
         NetbotOrb(size = 126.dp)
 
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Hi $name, a good day to be curious.",
+            text = "Hai $name, hari yang baik untuk penasaran.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -55,7 +53,7 @@ fun ChatWelcome(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "What will we\nfigure out today?",
+            text = "Apa yang akan kita\npahami hari ini?",
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
@@ -64,7 +62,7 @@ fun ChatWelcome(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Ask freely. Let's make it click.",
+            text = "Tanya bebas. Biar sampai paham.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -86,28 +84,5 @@ fun ChatWelcome(
 
 @Composable
 fun RpsBadge(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(100.dp),
-            )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = NetbotIcons.FilePlus,
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
-            tint = MaterialTheme.colorScheme.secondary,
-        )
-        Text(
-            text = "No RPS uploaded",
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            ),
-            color = MaterialTheme.colorScheme.secondary,
-        )
-    }
+    // Dihapus dari UI: RPS dikelola sistem, bukan status yang perlu ditampilkan.
 }

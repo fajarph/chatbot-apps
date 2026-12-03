@@ -1,7 +1,7 @@
 /**
  * CORS untuk localhost, Vercel preview/production, dan origin tambahan dari FRONTEND_URL.
  * FRONTEND_URL dapat berisi beberapa origin dipisah koma, mis:
- * http://localhost:3000,https://netbot-xxx.vercel.app
+ * http://localhost:3000,https://sirps-xxx.vercel.app
  */
 const STATIC_ALLOWED_ORIGINS = [
   'http://localhost:3000',

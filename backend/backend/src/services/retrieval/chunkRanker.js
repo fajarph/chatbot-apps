@@ -25,8 +25,13 @@ const boostChunkRelevance = (chunk, query, expandedKeywords, phrases, slideNumbe
   let score = chunk.score ?? 0;
   const haystack = getChunkHaystack(chunk);
   const queryLower = query.toLowerCase();
+  const slideTargets = Array.isArray(slideNumber)
+    ? slideNumber
+    : slideNumber != null
+      ? [slideNumber]
+      : [];
 
-  if (slideNumber != null && chunk.slideNumber === slideNumber) {
+  if (slideTargets.includes(chunk.slideNumber)) {
     score += 0.6;
   }
 
@@ -65,7 +70,7 @@ const boostChunkRelevance = (chunk, query, expandedKeywords, phrases, slideNumbe
   const isGenericIntro = /internet engineering task force|\bietf\b|rfc editor|standar internet global/i.test(haystack);
   const isSpecificQuery = expandedKeywords.some((k) => k.length > 4);
 
-  if (isSpecificQuery && isGenericIntro && slideNumber == null) {
+  if (isSpecificQuery && isGenericIntro && slideTargets.length === 0) {
     score -= 0.2;
   }
 

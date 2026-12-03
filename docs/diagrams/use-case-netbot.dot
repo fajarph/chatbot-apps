@@ -7,7 +7,7 @@ digraph UC {
   A [label="Admin", shape=box, style="rounded,filled", fillcolor="#0F172A", fontcolor="white", width=1.0, height=0.45];
 
   subgraph cluster_sys {
-    label="NETBOT — Chatbot AI Jaringan Komputer";
+    label="SiRPS — Chatbot AI Jaringan Komputer";
     labeljust="l"; fontsize=13; style="rounded,dashed"; color="#CBD5E1"; margin=22;
 
     node [shape=ellipse, style="filled", fillcolor="#EEF2FF", color="#6366F1", penwidth=1.2, margin="0.22,0.10"];

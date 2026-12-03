@@ -49,6 +49,11 @@ const hasSubstantiveQuestionSignal = (text) => {
     return true;
   }
 
+  // Pertanyaan tentang lampiran (gambar/file) harus memakai retrieval materi.
+  if (/\b(gambar|foto|lampiran|file|dokumen|materi\s+ini|attachment)\b/i.test(text)) {
+    return true;
+  }
+
   const substantivePatterns = [
     /\b(jelaskan|terangkan|uraikan|definisikan|sebutkan|gambarkan|jabarkan|ringkas|jelaskan)\b/i,
     /\b(bagaimana|mengapa|kenapa|kapan|dimana|di\s+mana)\b/i,

@@ -41,7 +41,7 @@ fun MaterialDetailScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Learning guide",
+                title = "Panduan belajar",
                 onBack = onBack,
                 onAction = onToggleSaved,
                 actionIcon = NetbotIcons.Bookmark,
@@ -74,7 +74,7 @@ fun MaterialDetailScreen(
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "General knowledge · ${material.readMinutes} min read",
+                    text = "Pengetahuan umum · baca ${material.readMinutes} menit",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -152,7 +152,7 @@ fun MaterialDetailScreen(
             }
 
             Text(
-                text = "No RPS uploaded. This guide is not linked to a semester learning plan.",
+                text = "Materi ini mengikuti RPS mata kuliah.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
@@ -161,7 +161,7 @@ fun MaterialDetailScreen(
 
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
             NetbotButton(
-                text = "Explain this with NETBOT",
+                text = "Jelaskan ini dengan SiRPS",
                 onClick = onExplain,
                 icon = NetbotIcons.Sparkles,
             )

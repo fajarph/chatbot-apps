@@ -4,7 +4,7 @@ const { mergeChunksByBestScore, rankChunks } = require('./chunkRanker');
 const { logRetrieval } = require('./retrievalLogger');
 const { searchFullText } = require('./strategies/fullTextSearch');
 const { searchKeywords } = require('./strategies/keywordSearch');
-const { searchBySlide } = require('./strategies/slideLookup');
+const { searchBySlide, searchBySlides } = require('./strategies/slideLookup');
 const { searchExactPhrases } = require('./strategies/exactPhraseSearch');
 
 const OSI_TCP_IP_EXPANSION =
@@ -22,9 +22,12 @@ const stripInternalFields = (chunk) => {
 const runRetrievalPipeline = async (preprocessed, limit, conversationId, logCtx = {}) => {
   const fetchLimit = limit * 8;
   const stages = [];
-  const { original, slideNumber, phrases, expandedKeywords, expandedQuery } = preprocessed;
+  const { original, slideNumber, slideNumbers, phrases, expandedKeywords, expandedQuery } = preprocessed;
 
-  if (slideNumber != null) {
+  if (slideNumbers?.length) {
+    const slideChunks = await searchBySlides(slideNumbers, fetchLimit, conversationId);
+    stages.push({ source: 'slide-lookup', chunks: slideChunks });
+  } else if (slideNumber != null) {
     const slideChunks = await searchBySlide(slideNumber, fetchLimit, conversationId);
     stages.push({ source: 'slide-lookup', chunks: slideChunks });
   }
@@ -52,7 +55,7 @@ const runRetrievalPipeline = async (preprocessed, limit, conversationId, logCtx 
     original,
     expandedKeywords,
     phrases,
-    slideNumber,
+    slideNumbers?.length ? slideNumbers : slideNumber,
     fetchLimit
   );
 
@@ -64,7 +67,7 @@ const runRetrievalPipeline = async (preprocessed, limit, conversationId, logCtx 
     query: original,
     conversationId,
     intent: logCtx.intent,
-    slideNumber,
+    slideNumber: slideNumbers?.length ? slideNumbers.join(', ') : slideNumber,
     keywords: preprocessed.keywords,
     phrases,
     synonymTerms: preprocessed.synonymTerms,
@@ -105,7 +108,9 @@ const searchOsiTcpIpComparison = async (trimmedQuery, limit, conversationId, pre
     query: trimmedQuery,
     conversationId,
     intent: logCtx.intent,
-    slideNumber: preprocessed.slideNumber,
+    slideNumber: preprocessed.slideNumbers?.length
+      ? preprocessed.slideNumbers.join(', ')
+      : preprocessed.slideNumber,
     keywords: preprocessed.keywords,
     phrases: preprocessed.phrases,
     synonymTerms: [...preprocessed.synonymTerms, OSI_TCP_IP_EXPANSION],

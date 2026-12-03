@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,8 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chatbotai.mobile.data.model.AppNotification
-import com.chatbotai.mobile.data.model.NotificationIcon
+import com.chatbotai.mobile.data.model.UserNotification
 import com.chatbotai.mobile.ui.components.NetbotDivider
 import com.chatbotai.mobile.ui.components.NetbotScreen
 import com.chatbotai.mobile.ui.components.NetbotTopBar
@@ -34,18 +34,20 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 
 @Composable
 fun NotificationsScreen(
-    notifications: List<AppNotification>,
+    state: NotificationsUiState,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onMarkAllRead: () -> Unit,
+    onRead: (Long) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val unread = notifications.count { it.unread }
+    val unread = state.unread
 
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Notifications",
+                title = "Notifikasi",
                 onBack = onBack,
                 onAction = onOpenSettings,
                 actionIcon = NetbotIcons.SlidersHorizontal,
@@ -61,8 +63,8 @@ fun NotificationsScreen(
                 .padding(horizontal = 24.dp),
         ) {
             PageHeader(
-                title = "A gentle nudge.",
-                description = "Useful updates. A little encouragement.",
+                title = "Tetap di jalur.",
+                description = "Info materi, RPS, dan capaian yang perlu kamu tahu.",
             )
 
             Row(
@@ -72,7 +74,7 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (unread > 0) "RECENT · $unread UNREAD" else "RECENT",
+                    text = if (unread > 0) "TERBARU · $unread BELUM DIBACA" else "TERBARU",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 0.6.sp,
@@ -80,7 +82,7 @@ fun NotificationsScreen(
                 )
                 if (unread > 0) {
                     Text(
-                        text = "Mark all as read",
+                        text = "Tandai semua dibaca",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.clickable(onClick = onMarkAllRead),
@@ -88,13 +90,59 @@ fun NotificationsScreen(
                 }
             }
 
-            notifications.forEach { notification ->
-                NotificationRow(notification)
-                NetbotDivider()
+            when {
+                state.isLoading && state.items.isEmpty() -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                }
+
+                state.error != null && state.items.isEmpty() -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = state.error,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = "Coba lagi",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clickable(onClick = onRetry),
+                    )
+                }
+
+                state.items.isEmpty() -> Text(
+                    text = "Belum ada notifikasi. Info materi dan RPS baru akan muncul di sini.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 40.dp),
+                )
+
+                else -> state.items.forEach { notification ->
+                    NotificationRow(
+                        notification = notification,
+                        onClick = { onRead(notification.id) },
+                    )
+                    NetbotDivider()
+                }
             }
 
             Text(
-                text = "Sample notifications for this demo profile.",
+                text = "Notifikasi dibuat otomatis oleh sistem SiRPS.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -107,10 +155,14 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun NotificationRow(notification: AppNotification) {
+private fun NotificationRow(
+    notification: UserNotification,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 18.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -125,7 +177,7 @@ private fun NotificationRow(notification: AppNotification) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = notification.icon.vector(),
+                imageVector = notification.icon(),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
                 tint = MaterialTheme.colorScheme.secondary,
@@ -138,21 +190,23 @@ private fun NotificationRow(notification: AppNotification) {
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            notification.body?.takeIf { it.isNotBlank() }?.let { body ->
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             Text(
-                text = notification.body,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = notification.time,
+                text = notification.timeLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
 
-        if (notification.unread) {
+        if (!notification.isRead) {
             Box(
                 modifier = Modifier
                     .padding(top = 8.dp)
@@ -165,8 +219,9 @@ private fun NotificationRow(notification: AppNotification) {
     }
 }
 
-private fun NotificationIcon.vector(): ImageVector = when (this) {
-    NotificationIcon.FilePlus -> NetbotIcons.FilePlus
-    NotificationIcon.Sparkles -> NetbotIcons.Sparkles
-    NotificationIcon.MessageSquare -> NetbotIcons.MessageSquare
+private fun UserNotification.icon(): ImageVector = when (type) {
+    "material" -> NetbotIcons.FilePlus
+    "rps" -> NetbotIcons.Sparkles
+    "welcome" -> NetbotIcons.MessageSquare
+    else -> NetbotIcons.MessageSquare
 }

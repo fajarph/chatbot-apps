@@ -259,6 +259,18 @@ const countMaterialsInConversation = async (conversationId) => {
   return result.rows[0].total;
 };
 
+/** Jumlah upload milik user, dipisah dokumen vs gambar (batas 2 + 2). */
+const countMaterialsByCategory = async (userId, category) => {
+  const clause = category === 'image'
+    ? "file_type = 'image'"
+    : "(file_type IS NULL OR file_type <> 'image')";
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM materials WHERE user_id = $1 AND ${clause}`,
+    [userId]
+  );
+  return result.rows[0].total;
+};
+
 const searchBySlideNumber = async (slideNumber, limit, conversationId) => {
   if (conversationId == null || !slideNumber) return [];
 
@@ -286,8 +298,36 @@ const searchBySlideNumber = async (slideNumber, limit, conversationId) => {
   return result.rows.map(mapChunkRow);
 };
 
-const searchByExactPhrases = async (phrases, limit, conversationId) => {
-  if (!phrases.length || conversationId == null) return [];
+const searchBySlideNumbers = async (slideNumbers, limit, conversationId) => {
+  if (!Array.isArray(slideNumbers) || slideNumbers.length === 0 || conversationId == null) {
+    return [];
+  }
+
+  const filter = buildConversationFilter(conversationId, 3);
+
+  const result = await pool.query(
+    `SELECT
+       mc.id,
+       mc.content,
+       mc.chunk_index,
+       mc.slide_number,
+       mc.slide_title,
+       mc.material_id,
+       m.title AS material_title,
+       1.0 AS score
+     FROM material_chunks mc
+     INNER JOIN materials m ON m.id = mc.material_id
+     WHERE mc.slide_number = ANY($1::int[])
+       ${filter.clause}
+     ORDER BY mc.slide_number ASC, mc.chunk_index ASC
+     LIMIT $2`,
+    [slideNumbers, limit, ...filter.params]
+  );
+
+  return result.rows.map(mapChunkRow);
+};
+
+const searchByExactPhrases = async (phrases, limit, conversationId) => {  if (!phrases.length || conversationId == null) return [];
 
   const patterns = phrases.map((p) => `%${p}%`);
   const filter = buildConversationFilter(conversationId, 3);
@@ -343,7 +383,9 @@ module.exports = {
   searchByFullText,
   searchByKeywords,
   searchBySlideNumber,
+  searchBySlideNumbers,
   searchByExactPhrases,
   countMaterials,
   countMaterialsInConversation,
+  countMaterialsByCategory,
 };

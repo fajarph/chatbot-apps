@@ -46,7 +46,7 @@ fun ProfileScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Profile",
+                title = "Profil",
                 onBack = onBack,
                 onAction = onOpenSettings,
                 actionIcon = NetbotIcons.SlidersHorizontal,
@@ -69,7 +69,7 @@ fun ProfileScreen(
             )
 
             Text(
-                text = profile.name,
+                text = profile.name.ifBlank { "Pengguna SiRPS" },
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
@@ -79,7 +79,7 @@ fun ProfileScreen(
             )
 
             Text(
-                text = profile.email,
+                text = profile.email.ifBlank { "Email belum tersedia" },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -102,19 +102,19 @@ fun ProfileScreen(
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "Demo student profile",
+                    text = "Profil mahasiswa demo",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
 
             SectionLabel(
-                text = "My learning",
+                text = "Belajarku",
                 modifier = Modifier.padding(top = 40.dp),
             )
 
             NetbotRow(
-                title = "Study focus",
+                title = "Fokus belajar",
                 subtitle = profile.focus,
                 icon = NetbotIcons.GraduationCap,
                 prominent = true,
@@ -124,13 +124,13 @@ fun ProfileScreen(
             NetbotDivider()
 
             SectionLabel(
-                text = "My account",
+                text = "Akunku",
                 modifier = Modifier.padding(top = 26.dp),
             )
 
             NetbotRow(
-                title = "Privacy & data",
-                subtitle = "Manage your learning conversations",
+                title = "Privasi & data",
+                subtitle = "Kelola percakapan belajarmu",
                 icon = NetbotIcons.Shield,
                 prominent = true,
                 onClick = {
@@ -143,7 +143,7 @@ fun ProfileScreen(
             Spacer(Modifier.weight(1f))
 
             Text(
-                text = "Illustrative details · Not a university record",
+                text = "Detail ilustrasi · Bukan catatan resmi universitas",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -172,7 +172,7 @@ fun ProfileScreen(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "Edit profile",
+                    text = "Edit profil",
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(start = 10.dp),
                 )

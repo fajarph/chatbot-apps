@@ -3,11 +3,19 @@ const pool = require('../config/database');
 const materialRepository = require('../repositories/materialRepository');
 const { extractTextFromDocument, FILE_TYPE_LABELS } = require('./documentExtractorService');
 const { splitTextIntoChunks, splitSegmentsIntoChunks } = require('./chunkService');
+const { describeImage } = require('./ai');
 
-const buildDailyLimitMessage = () =>
-  `Batas upload file harian sudah tercapai. Maksimal ${materialRepository.DAILY_UPLOAD_LIMIT} file per hari.`;
+const MAX_DOCUMENT_UPLOADS = 2;
+const MAX_IMAGE_UPLOADS = 2;
 
-const DAILY_LIMIT_MESSAGE = buildDailyLimitMessage();
+const DOCUMENT_LIMIT_MESSAGE =
+  `Batas upload file tercapai. Maksimal ${MAX_DOCUMENT_UPLOADS} file per akun.`;
+const IMAGE_LIMIT_MESSAGE =
+  `Batas upload gambar tercapai. Maksimal ${MAX_IMAGE_UPLOADS} gambar per akun.`;
+
+const buildDailyLimitMessage = () => DOCUMENT_LIMIT_MESSAGE;
+
+const DAILY_LIMIT_MESSAGE = DOCUMENT_LIMIT_MESSAGE;
 
 class UploadLimitError extends Error {
   constructor(message = buildDailyLimitMessage()) {
@@ -78,11 +86,19 @@ const resolveConversationId = async (userId, conversationId) => {
   return created.rows[0].id;
 };
 
-const assertDailyUploadLimit = async (userId) => {
-  const count = await materialRepository.countDailyUploadsByUser(userId);
+const assertDocumentUploadLimit = async (userId) => {
+  const count = await materialRepository.countMaterialsByCategory(userId, 'document');
 
-  if (count >= materialRepository.DAILY_UPLOAD_LIMIT) {
-    throw new UploadLimitError();
+  if (count >= MAX_DOCUMENT_UPLOADS) {
+    throw new UploadLimitError(DOCUMENT_LIMIT_MESSAGE);
+  }
+};
+
+const assertImageUploadLimit = async (userId) => {
+  const count = await materialRepository.countMaterialsByCategory(userId, 'image');
+
+  if (count >= MAX_IMAGE_UPLOADS) {
+    throw new UploadLimitError(IMAGE_LIMIT_MESSAGE);
   }
 };
 
@@ -91,7 +107,7 @@ const assertDailyUploadLimit = async (userId) => {
  * Menggunakan req.file.buffer (memoryStorage) — file tidak disimpan di disk.
  */
 const uploadMaterialFile = async (file, title, { userId, conversationId }) => {
-  await assertDailyUploadLimit(userId);
+  await assertDocumentUploadLimit(userId);
 
   const resolvedConversationId = await resolveConversationId(userId, conversationId);
 
@@ -120,6 +136,44 @@ const uploadMaterialFile = async (file, title, { userId, conversationId }) => {
     fileType,
     fileTypeLabel: FILE_TYPE_LABELS[fileType] || fileType,
     charactersExtracted: extractedText.length,
+    chunksCreated,
+  };
+};
+
+/**
+ * Upload gambar (JPG/PNG/WEBP/GIF): teks/deskripsi gambar diekstrak lewat AI
+ * vision lalu disimpan sebagai materi agar bisa dipakai pipeline RAG yang sama.
+ */
+const uploadImageFile = async (file, title, { userId, conversationId }) => {
+  await assertImageUploadLimit(userId);
+
+  const resolvedConversationId = await resolveConversationId(userId, conversationId);
+  const mimeType = file.mimetype || 'image/jpeg';
+  const description = (await describeImage(file.buffer, mimeType))?.trim();
+
+  if (!description) {
+    throw new Error('Gambar tidak dapat dibaca. Coba gambar yang lebih jelas.');
+  }
+
+  const material = await materialRepository.createMaterial({
+    title: sanitizeTitle(title, file.originalname),
+    filename: file.originalname,
+    filePath: null,
+    fileType: 'image',
+    content: description,
+    userId,
+    conversationId: resolvedConversationId,
+  });
+
+  const chunksCreated = await saveChunksForMaterial(material.id, description);
+
+  return {
+    material,
+    conversationId: resolvedConversationId,
+    filename: file.originalname,
+    fileType: 'image',
+    fileTypeLabel: 'Gambar',
+    charactersExtracted: description.length,
     chunksCreated,
   };
 };
@@ -161,6 +215,7 @@ const deleteMaterial = async (id, userId) => {
 
 module.exports = {
   uploadMaterialFile,
+  uploadImageFile,
   uploadMaterialPdf: uploadMaterialFile,
   rechunkAllMaterials,
   saveChunksForMaterial,
@@ -171,4 +226,6 @@ module.exports = {
   UploadLimitError,
   ConversationNotFoundError,
   DAILY_LIMIT_MESSAGE,
+  DOCUMENT_LIMIT_MESSAGE,
+  IMAGE_LIMIT_MESSAGE,
 };

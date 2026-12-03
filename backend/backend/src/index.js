@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const { logGeminiStartup, validateGeminiConfig } = require('./config/gemini');
+const { logAiStartup, validateAiConfig } = require('./services/ai');
 const { corsOptions } = require('./config/cors');
 
 const authRoutes = require('./routes/auth');
@@ -10,7 +10,8 @@ const materialRoutes = require('./routes/material');
 const systemRoutes = require('./routes/system');
 const adminRoutes = require('./routes/admin');
 const topicRoutes = require('./routes/topics');
-const { sendMessage } = require('./controllers/chatController');
+const notificationRoutes = require('./routes/notifications');
+const { sendMessage, streamMessage } = require('./controllers/chatController');
 const authMiddleware = require('./middleware/auth');
 
 const app = express();
@@ -28,7 +29,7 @@ const validateStartupEnv = () => {
   }
 
   try {
-    validateGeminiConfig();
+    validateAiConfig();
   } catch (err) {
     errors.push(err.message);
   }
@@ -62,7 +63,9 @@ app.use('/api/materials', materialRoutes);
 app.use('/api/system', systemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/topics', topicRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.post('/api/chat', authMiddleware, sendMessage);  // Send message endpoint
+app.post('/api/chat/stream', authMiddleware, streamMessage);  // SSE streaming
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -97,7 +100,7 @@ if (process.env.VERCEL !== '1') {
     console.log(`🚀 Server berjalan di http://${HOST}:${PORT}`);
     console.log(`🏥 Health check: http://${HOST}:${PORT}/api/health`);
     console.log(`🌐 CORS: localhost:3000/5173 + *.vercel.app + FRONTEND_URL`);
-    logGeminiStartup();
+    logAiStartup();
   }).on('error', (err) => {
     console.error(`❌ Gagal bind server ke ${HOST}:${PORT}:`, err.message);
     process.exit(1);

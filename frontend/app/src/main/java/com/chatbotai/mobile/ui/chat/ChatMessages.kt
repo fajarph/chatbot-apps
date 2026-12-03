@@ -72,13 +72,13 @@ fun UserMessageBubble(
 
 @Composable
 fun AssistantIdentity(
-    label: String = "General knowledge",
+    label: String = "Pengetahuan umum",
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         NetbotOrb(size = 28.dp)
         Text(
-            text = "NETBOT",
+            text = "SiRPS",
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
@@ -162,14 +162,14 @@ fun ThinkingBlock(modifier: Modifier = Modifier) {
         ) {
             TypingDots(color = MaterialTheme.colorScheme.primary)
             Text(
-                text = "Working through your question...",
+                text = "Sedang menelaah pertanyaanmu...",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
         Text(
-            text = "Preparing a step-by-step explanation.",
+            text = "Menyiapkan penjelasan langkah demi langkah.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 14.dp),
@@ -260,7 +260,7 @@ fun ChatErrorCard(
                 )
             }
             Text(
-                text = "Copy my question",
+                text = "Salin pertanyaanku",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
@@ -285,7 +285,7 @@ fun OpeningState(modifier: Modifier = Modifier) {
         NetbotOrb(size = 96.dp)
         Spacer(Modifier.height(24.dp))
         Text(
-            text = "Opening your space...",
+            text = "Membuka ruangmu...",
             style = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 22.sp,
@@ -295,7 +295,7 @@ fun OpeningState(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Getting things ready for a fresh perspective.",
+            text = "Menyiapkan semuanya untuk sudut pandang baru.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

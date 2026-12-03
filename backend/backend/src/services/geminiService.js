@@ -1,4 +1,7 @@
 /**
- * Backward-compatible export — logika Gemini ada di services/gemini/
+ * Backward-compatible export — facade AI provider-agnostik.
+ *
+ * Kode lama yang meng-import dari `services/geminiService` tetap berjalan;
+ * provider aktif ditentukan oleh env AI_PROVIDER.
  */
-module.exports = require('./gemini/geminiService');
+module.exports = require('./ai');

@@ -1,5 +1,6 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { geminiConfig, SAFE_AI_MESSAGE } = require('../../config/gemini');
+const { geminiConfig } = require('../../config/gemini');
+const { AIError } = require('../ai/errors');
 const {
   FALLBACK_SYSTEM_PROMPT,
   UPLOADED_MATERIAL_CHAT_PROMPT,
@@ -7,18 +8,13 @@ const {
   buildRagUserPrompt,
 } = require('../../constants/prompts');
 const keyManager = require('./keyManager');
+const { buildRpsContextBlock } = require('../rpsContextService');
 
 const ALL_KEYS_BUSY_MESSAGE =
   'AI sedang sibuk karena seluruh kuota API sedang habis. Silakan coba lagi beberapa saat.';
 
-class GeminiError extends Error {
-  constructor(internalMessage, statusCode = 502, publicMessage = SAFE_AI_MESSAGE) {
-    super(internalMessage);
-    this.name = 'GeminiError';
-    this.statusCode = statusCode;
-    this.publicMessage = publicMessage;
-  }
-}
+// Alias class yang sama dengan AIError agar `instanceof` konsisten lintas provider.
+const GeminiError = AIError;
 
 const logGeminiError = (err, keyId, context = 'generateContent') => {
   console.error(`[Gemini] ${context} (Key #${keyId}) — error asli:`);
@@ -311,16 +307,105 @@ const executeGenerateContent = async (systemInstruction, contents) => {
 //   );
 // };
 
+const executeGenerateContentStream = async function* (systemInstruction, contents) {
+  if (!keyManager.hasKeys()) {
+    throw new GeminiError(
+      'Tidak ada GEMINI_API_KEY yang dikonfigurasi',
+      503,
+      ALL_KEYS_BUSY_MESSAGE
+    );
+  }
+
+  const triedKeyIds = new Set();
+  const maxAttempts = keyManager.getTotalKeys();
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const keyEntry = keyManager.getCurrentKey();
+
+    if (!keyEntry || triedKeyIds.has(keyEntry.id)) break;
+    triedKeyIds.add(keyEntry.id);
+
+    let yielded = false;
+
+    try {
+      console.log(`[Gemini] Stream memakai Key #${keyEntry.id} (${geminiConfig.model})`);
+      const model = createGenerativeModel(keyEntry.key, systemInstruction);
+      const result = await model.generateContentStream({
+        contents,
+        generationConfig: { maxOutputTokens: geminiConfig.maxOutputTokens },
+      });
+
+      for await (const chunk of result.stream) {
+        const text = chunk.text();
+        if (text) {
+          yielded = true;
+          yield text;
+        }
+      }
+
+      if (!yielded) {
+        throw new GeminiError('Gemini mengembalikan respons kosong (stream)', 502);
+      }
+      return;
+    } catch (err) {
+      logGeminiError(err, keyEntry.id, 'generateContentStream');
+
+      // Setelah sebagian teks terkirim, tidak bisa rotasi key tanpa membuat
+      // jawaban terpotong/bercampur. Lempar agar klien bisa retry.
+      if (yielded) {
+        throw new GeminiError(`Gemini stream gagal: ${err.message}`, 502);
+      }
+
+      const errorMessage = err.message?.toLowerCase() || '';
+
+      if (
+        isQuotaExceededError(err)
+        || err.status === 401
+        || err.status === 403
+        || err.status === 500
+        || err.status === 502
+        || err.status === 503
+        || err.status === 504
+        || errorMessage.includes('overloaded')
+        || errorMessage.includes('timeout')
+        || errorMessage.includes('api key')
+        || errorMessage.includes('permission denied')
+      ) {
+        keyManager.markUnavailable(keyEntry.id);
+        continue;
+      }
+
+      if (err.status === 404 || errorMessage.includes('not found')) {
+        throw new GeminiError(
+          `Model "${geminiConfig.model}" tidak ditemukan: ${err.message}`,
+          502
+        );
+      }
+
+      keyManager.markUnavailable(keyEntry.id);
+      continue;
+    }
+  }
+
+  throw new GeminiError(
+    'Semua Gemini API Key sedang unavailable',
+    503,
+    ALL_KEYS_BUSY_MESSAGE
+  );
+};
+
 const injectRpsContext = (rpsText, contents) => {
-  if (rpsText) {
+  const contextBlock = buildRpsContextBlock(rpsText);
+
+  if (contextBlock) {
     contents.unshift({
       role: 'user',
-      parts: [{ text: `[ISI RPS MATA KULIAH]\n\n${rpsText}\n\n[SELESAI ISI RPS]` }],
+      parts: [{ text: contextBlock }],
     });
     // Add a dummy model acknowledgement to keep the conversation alternating properly
     contents.splice(1, 0, {
       role: 'model',
-      parts: [{ text: `Baik, saya telah membaca RPS mata kuliah tersebut dan akan menggunakannya sebagai acuan utama.` }],
+      parts: [{ text: `Baik, saya telah membaca RPS mata kuliah tersebut dan akan menjadikannya satu-satunya acuan jawaban serta target capaian.` }],
     });
   }
   return contents;
@@ -370,10 +455,109 @@ const generateRagResponse = async ({ question, chunks, conversationHistory = [],
   return executeGenerateContent(RAG_SYSTEM_PROMPT, contents);
 };
 
+async function* generateFallbackResponseStream(conversationHistory, rpsText) {
+  if (!conversationHistory || conversationHistory.length === 0) {
+    throw new GeminiError('Riwayat percakapan tidak boleh kosong', 400);
+  }
+
+  let contents = formatHistoryForGemini(conversationHistory);
+  contents = injectRpsContext(rpsText, contents);
+
+  yield* executeGenerateContentStream(FALLBACK_SYSTEM_PROMPT, contents);
+}
+
+async function* generateUploadedMaterialChatResponseStream(conversationHistory, rpsText) {
+  if (!conversationHistory || conversationHistory.length === 0) {
+    throw new GeminiError('Riwayat percakapan tidak boleh kosong', 400);
+  }
+
+  let contents = formatHistoryForGemini(conversationHistory);
+  contents = injectRpsContext(rpsText, contents);
+
+  yield* executeGenerateContentStream(UPLOADED_MATERIAL_CHAT_PROMPT, contents);
+}
+
+async function* generateRagResponseStream({ question, chunks, conversationHistory = [], rpsText }) {
+  if (!question?.trim()) {
+    throw new GeminiError('Pertanyaan tidak boleh kosong', 400);
+  }
+
+  if (!chunks || chunks.length === 0) {
+    throw new GeminiError('Chunk materi tidak boleh kosong untuk mode RAG', 400);
+  }
+
+  const priorHistory = conversationHistory.slice(0, -1);
+  const ragPrompt = buildRagUserPrompt(question, chunks);
+
+  let contents = [
+    ...formatHistoryForGemini(priorHistory),
+    { role: 'user', parts: [{ text: ragPrompt }] },
+  ];
+
+  contents = injectRpsContext(rpsText, contents);
+
+  yield* executeGenerateContentStream(RAG_SYSTEM_PROMPT, contents);
+}
+
+const IMAGE_DESCRIPTION_PROMPT =
+  'Kamu asisten belajar. Ekstrak semua teks yang terlihat pada gambar dan jelaskan isi gambar secara ringkas dan faktual dalam bahasa Indonesia. Jika gambar berisi diagram/tabel, jelaskan komponen dan hubungannya. Jangan menambahkan informasi yang tidak terlihat.';
+
+const describeImage = async (buffer, mimeType = 'image/jpeg') => {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new GeminiError('Buffer gambar kosong', 400);
+  }
+
+  const keyEntry = keyManager.getCurrentKey();
+  if (!keyEntry) {
+    throw new GeminiError(
+      'Tidak ada GEMINI_API_KEY yang tersedia',
+      503,
+      ALL_KEYS_BUSY_MESSAGE
+    );
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(keyEntry.key);
+    const model = genAI.getGenerativeModel({ model: geminiConfig.model });
+    const result = await model.generateContent({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: IMAGE_DESCRIPTION_PROMPT },
+            {
+              inlineData: {
+                mimeType,
+                data: buffer.toString('base64'),
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: { maxOutputTokens: 1024 },
+    });
+
+    const text = result.response.text()?.trim();
+    if (!text) {
+      throw new GeminiError('Gemini tidak mengembalikan deskripsi gambar', 502);
+    }
+    return text;
+  } catch (err) {
+    if (err instanceof GeminiError) throw err;
+    console.error('[Gemini] describeImage error:', err.message);
+    throw new GeminiError(`Gagal membaca gambar: ${err.message}`, 502);
+  }
+};
+
 module.exports = {
   generateFallbackResponse,
   generateUploadedMaterialChatResponse,
   generateRagResponse,
+  generateFallbackResponseStream,
+  generateUploadedMaterialChatResponseStream,
+  generateRagResponseStream,
+  describeImage,
   GeminiError,
   executeGenerateContent,
+  executeGenerateContentStream,
 };

@@ -7,6 +7,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface ChatApi {
     @POST("api/chats/new")
@@ -23,6 +24,14 @@ interface ChatApi {
     @GET("api/chats/{id}")
     suspend fun sessionMessages(@Path("id") sessionId: Long): MessagesEnvelopeDto
 
+    /** Cari pesan milik user. `q` minimal 2 karakter. */
+    @GET("api/chats/search")
+    suspend fun search(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0,
+    ): SearchEnvelopeDto
+
     /** `404` bila sesi tidak ada atau bukan milik user. */
     @DELETE("api/chats/{id}")
     suspend fun deleteSession(@Path("id") sessionId: Long): SimpleMessageDto
@@ -33,6 +42,8 @@ data class ChatRequestDto(
     @SerialName("session_id") val sessionId: Long,
     val message: String,
     @SerialName("client_message_id") val clientMessageId: String,
+    /** Topik RPS yang dipilih; null = tanpa konteks pertemuan. */
+    val topicId: Long? = null,
 )
 
 @Serializable
@@ -76,13 +87,34 @@ data class SessionDto(
     val id: Long,
     val title: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("last_message") val lastMessage: String? = null,
+    @SerialName("last_sender") val lastSender: String? = null,
 )
 
-/** `sender` hanya `"user"` atau `"bot"`; riwayat tidak membawa sitasi (PRD §6.4). */
+/** `sender` hanya `"user"` atau `"bot"`; sitasi ikut dikirim untuk pesan lama. */
 @Serializable
 data class MessageDto(
     val id: Long,
     val sender: String,
     val message: String,
+    val source: String? = null,
+    val references: List<ReferenceDto>? = null,
     @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class SearchEnvelopeDto(
+    val query: String? = null,
+    val total: Int = 0,
+    val results: List<SearchResultDto> = emptyList(),
+)
+
+@Serializable
+data class SearchResultDto(
+    @SerialName("messageId") val messageId: Long,
+    @SerialName("sessionId") val sessionId: Long,
+    @SerialName("sessionTitle") val sessionTitle: String? = null,
+    val sender: String,
+    val snippet: String,
+    @SerialName("createdAt") val createdAt: String? = null,
 )

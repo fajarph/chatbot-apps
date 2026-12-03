@@ -1,4 +1,4 @@
-# Diagram Pengguna — NETBOT
+# Diagram Pengguna — SiRPS
 
 Dokumen ini memetakan **aktor**, **use case**, dan **alur pengguna** aplikasi Chatbot AI
 Jaringan Komputer. Isi diagram mengikuti kondisi kode per Sprint 1 (auth sudah
@@ -20,7 +20,7 @@ Legenda status:
 |---|---|---|
 | **Mahasiswa** | Primer | Pengguna utama: bertanya ke AI, membaca jawaban + sitasi, mengelola riwayat dan materi. |
 | **Admin** | Primer | Pengelola RPS: mengunggah PDF RPS yang menjadi konteks seluruh jawaban. Tidak ada UI admin di mobile; akses lewat API/Postman. |
-| **Google Gemini** | Sistem eksternal | Penyedia model bahasa untuk menghasilkan jawaban (RAG + fallback). Tidak digambar sebagai aktor pengguna. |
+| **Penyedia LLM (Gemini/DeepSeek)** | Sistem eksternal | Penyedia model bahasa untuk menghasilkan jawaban (RAG + fallback). Dipilih lewat env `AI_PROVIDER`; tidak digambar sebagai aktor pengguna. |
 | **PostgreSQL** | Sistem pendukung | Menyimpan user, sesi, pesan, materi, chunk, dan topik RPS. |
 
 Catatan: role admin **tidak bisa dibuat lewat API**; harus diubah manual di database
@@ -30,10 +30,11 @@ Catatan: role admin **tidak bisa dibuat lewat API**; harus diubah manual di data
 
 ## 2. Use Case Diagram
 
-![Use case NETBOT: aktor Mahasiswa dan Admin](diagrams/use-case-netbot.png)
+![Use case SiRPS: aktor Mahasiswa dan Admin](diagrams/use-case-netbot.png)
 
 Sumber: [`diagrams/use-case-netbot.dot`](diagrams/use-case-netbot.dot). Diagram hanya
-menampilkan aktor pengguna; Gemini dan PostgreSQL adalah sistem pendukung, bukan pengguna.
+menampilkan aktor pengguna; penyedia LLM (Gemini/DeepSeek) dan PostgreSQL adalah
+sistem pendukung, bukan pengguna.
 
 Legenda: elips biru = sudah berjalan atau backend sudah siap; elips abu putus-putus =
 UI masih mock / scope P1; elips kuning = khusus admin (saat ini API-only). Status per
@@ -173,7 +174,8 @@ Status ✅ untuk UC20–UC22 berarti API berjalan; **belum ada UI admin** di apl
 
 ## 6. Catatan Pemeliharaan
 
-- Ganti label batas sistem di semua diagram jika nama produk berubah dari `NETBOT`.
+- Label batas sistem di diagram memakai `SiRPS`; nama file `use-case-netbot.*` sengaja
+  dipertahankan. Ganti label di semua diagram jika nama produk berubah lagi.
 - Jika integrasi chat selesai (Sprint 2), ubah status 🟡 pada UC05–UC17 menjadi ✅.
 - Jika `client_message_id` (B8) diterapkan, tambahkan catatan idempotency pada UC09.
 - Diagram ini hanya dokumentasi; tidak ada kode yang dihasilkan dari sini.

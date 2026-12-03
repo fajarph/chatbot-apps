@@ -5,6 +5,7 @@ import com.chatbotai.mobile.data.remote.ApiResult
 import com.chatbotai.mobile.data.remote.AuthApi
 import com.chatbotai.mobile.data.remote.LoginRequest
 import com.chatbotai.mobile.data.remote.RegisterRequest
+import com.chatbotai.mobile.data.remote.UpdateProfileRequest
 import com.chatbotai.mobile.data.remote.apiCall
 
 class AuthRepository(
@@ -48,6 +49,23 @@ class AuthRepository(
 
         return apiCall {
             val response = api.me()
+            UserSession(
+                token = token,
+                userId = response.user.id,
+                name = response.user.name,
+                email = response.user.email,
+                role = response.user.role,
+            ).also { sessionManager.save(it) }
+        }
+    }
+
+    /** `PATCH /api/auth/me` — menyimpan nama/email ke backend dan sesi lokal. */
+    suspend fun updateProfile(name: String, email: String): ApiResult<UserSession> {
+        val token = sessionManager.currentToken()
+            ?: return ApiResult.Failure(ApiError.Unauthorized())
+
+        return apiCall {
+            val response = api.updateProfile(UpdateProfileRequest(name, email))
             UserSession(
                 token = token,
                 userId = response.user.id,

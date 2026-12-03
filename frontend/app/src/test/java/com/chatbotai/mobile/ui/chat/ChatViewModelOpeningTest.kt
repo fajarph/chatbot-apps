@@ -3,12 +3,15 @@ package com.chatbotai.mobile.ui.chat
 import com.chatbotai.mobile.data.ChatRepository
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.data.model.ChatOutcome
+import com.chatbotai.mobile.data.model.ChatStreamEvent
 import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.data.model.MessageRole
 import com.chatbotai.mobile.data.remote.ApiError
 import com.chatbotai.mobile.data.remote.ApiResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -205,11 +208,29 @@ private class FakeChatRepository : ChatRepository {
 
     override suspend fun sessions(): ApiResult<List<ChatSession>> = ApiResult.Success(sessionsResult)
 
+    override suspend fun createSession(): ApiResult<Long> = ApiResult.Success(1L)
+
     override suspend fun send(
         sessionId: Long?,
         prompt: String,
         clientMessageId: String,
+        topicId: Long?,
     ): ChatOutcome = error("send tidak dipakai pada test pembukaan sesi")
 
     override suspend fun deleteSession(sessionId: Long): ApiResult<Unit> = ApiResult.Success(Unit)
+
+    override suspend fun search(query: String): ApiResult<List<com.chatbotai.mobile.data.model.MessageSearchHit>> =
+        ApiResult.Success(emptyList())
+
+    override suspend fun topics(): ApiResult<List<com.chatbotai.mobile.data.model.RpsTopic>> =
+        ApiResult.Success(emptyList())
+
+    override fun stream(
+        sessionId: Long?,
+        prompt: String,
+        clientMessageId: String,
+        topicId: Long?,
+    ): Flow<ChatStreamEvent> = flowOf(
+        ChatStreamEvent.Failure(ApiError.Unknown(), sessionId)
+    )
 }

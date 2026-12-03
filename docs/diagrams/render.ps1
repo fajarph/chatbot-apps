@@ -1,4 +1,4 @@
-# Render diagram NETBOT ke PNG memakai Kroki (butuh koneksi internet).
+# Render diagram SiRPS ke PNG memakai Kroki (butuh koneksi internet).
 # Jalankan dari root repo: pwsh docs/diagrams/render.ps1
 $ErrorActionPreference = "Stop"
 

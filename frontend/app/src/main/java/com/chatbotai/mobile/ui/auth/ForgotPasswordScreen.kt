@@ -48,7 +48,7 @@ fun ForgotPasswordScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Reset password",
+                title = "Atur ulang kata sandi",
                 onBack = onBack,
                 onAction = onHelp,
                 actionIcon = NetbotIcons.CircleQuestionMark,
@@ -84,20 +84,20 @@ fun ForgotPasswordScreen(
 
             Spacer(Modifier.height(28.dp))
             Text(
-                text = "Let's get you back in.",
+                text = "Ayo kembalikan akses akunmu.",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Enter your account email. We'll send a secure link to reset your password.",
+                text = "Masukkan email akunmu. Kami akan mengirim tautan aman untuk mengatur ulang kata sandi.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(28.dp))
             NetbotTextField(
-                label = "Email address",
+                label = "Alamat email",
                 value = email,
                 onValueChange = { email = it },
                 placeholder = "alex.morgan@example.com",
@@ -107,14 +107,14 @@ fun ForgotPasswordScreen(
 
             Spacer(Modifier.height(20.dp))
             NetbotButton(
-                text = "Send reset link",
+                text = "Kirim tautan reset",
                 onClick = onSendResetLink,
                 icon = NetbotIcons.ArrowRight,
                 enabled = email.isNotBlank(),
             )
 
             Text(
-                text = "For your privacy, we'll show the same confirmation whether or not an account exists.",
+                text = "Demi privasimu, kami menampilkan konfirmasi yang sama baik akun itu ada maupun tidak.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 18.dp),
@@ -126,14 +126,14 @@ fun ForgotPasswordScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AuthLinkRow(
-                leading = "Need a hand? ",
-                action = "Contact support",
+                leading = "Butuh bantuan? ",
+                action = "Hubungi dukungan",
                 onClick = onContactSupport,
             )
             Spacer(Modifier.height(10.dp))
             AuthLinkRow(
-                leading = "Remembered it? ",
-                action = "Back to log in",
+                leading = "Sudah ingat? ",
+                action = "Kembali ke halaman masuk",
                 onClick = onBack,
             )
         }

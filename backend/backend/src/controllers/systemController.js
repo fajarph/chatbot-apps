@@ -1,15 +1,22 @@
-const keyManager = require('../services/gemini/keyManager');
+const { getProviderStatus } = require('../services/ai');
 
 // GET /api/system/ai-status
 const getAiStatus = (_req, res) => {
-  const status = keyManager.getStatus();
+  try {
+    const status = getProviderStatus();
 
-  res.json({
-    totalKeys: status.totalKeys,
-    available: status.available,
-    unavailable: status.unavailable,
-    currentKey: status.currentKey,
-  });
+    res.json({
+      provider: status.provider,
+      model: status.model,
+      totalKeys: status.totalKeys,
+      available: status.available,
+      unavailable: status.unavailable,
+      currentKey: status.currentKey,
+    });
+  } catch (err) {
+    console.error('[System] Gagal membaca status AI:', err.message);
+    res.status(500).json({ message: 'Gagal membaca status layanan AI' });
+  }
 };
 
 module.exports = {

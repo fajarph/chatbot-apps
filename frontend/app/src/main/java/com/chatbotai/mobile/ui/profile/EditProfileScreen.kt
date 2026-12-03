@@ -43,17 +43,20 @@ import com.chatbotai.mobile.ui.components.NetbotTopBar
 import com.chatbotai.mobile.ui.icons.NetbotIcons
 
 private val focusOptions = listOf(
-    "Computer networking",
-    "Cybersecurity",
-    "Cloud computing",
-    "Data science",
+    "Jaringan komputer",
+    "Keamanan siber",
+    "Komputasi awan",
+    "Sains data",
 )
 
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
+    isSaving: Boolean,
+    error: String?,
     onBack: () -> Unit,
     onSave: (name: String, email: String, focus: String) -> Unit,
+    onClearError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -65,7 +68,7 @@ fun EditProfileScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Edit profile",
+                title = "Edit profil",
                 onBack = onBack,
                 onAction = onBack,
                 actionIcon = NetbotIcons.X,
@@ -91,7 +94,7 @@ fun EditProfileScreen(
             )
 
             Text(
-                text = "Change photo",
+                text = "Ganti foto",
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
@@ -103,7 +106,7 @@ fun EditProfileScreen(
             )
 
             NetbotTextField(
-                label = "Full name",
+                label = "Nama lengkap",
                 value = name,
                 onValueChange = { name = it },
                 placeholder = "Alex Morgan",
@@ -113,7 +116,7 @@ fun EditProfileScreen(
             Spacer(Modifier.height(18.dp))
 
             NetbotTextField(
-                label = "Email address",
+                label = "Alamat email",
                 value = email,
                 onValueChange = { email = it },
                 placeholder = "alex.morgan@example.com",
@@ -124,7 +127,7 @@ fun EditProfileScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                text = "Study focus",
+                text = "Fokus belajar",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -168,7 +171,7 @@ fun EditProfileScreen(
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "Your profile personalizes your experience. It does not verify university enrollment.",
+                    text = "Profilmu mempersonalisasi pengalamanmu. Ini tidak memverifikasi status mahasiswa.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -179,17 +182,28 @@ fun EditProfileScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            error?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             NetbotButton(
-                text = "Save changes",
-                onClick = { onSave(name.trim(), email.trim(), focus) },
-                enabled = name.isNotBlank() && email.isNotBlank(),
+                text = if (isSaving) "Menyimpan…" else "Simpan perubahan",
+                onClick = {
+                    onClearError()
+                    onSave(name.trim(), email.trim(), focus)
+                },
+                enabled = !isSaving && name.isNotBlank() && email.isNotBlank(),
             )
             TextButton(
                 onClick = onBack,
                 modifier = Modifier.padding(top = 4.dp),
             ) {
                 Text(
-                    text = "Cancel",
+                    text = "Batal",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -203,7 +217,7 @@ fun EditProfileScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "Study focus",
+                    text = "Fokus belajar",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -235,7 +249,7 @@ fun EditProfileScreen(
             confirmButton = {
                 TextButton(onClick = { showFocusDialog = false }) {
                     Text(
-                        text = "Close",
+                        text = "Tutup",
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }

@@ -1,7 +1,10 @@
 package com.chatbotai.mobile.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chatbotai.mobile.NetbotApplication
@@ -26,40 +32,83 @@ import com.chatbotai.mobile.ui.auth.RegisterScreen
 import com.chatbotai.mobile.ui.chat.ChatScreen
 import com.chatbotai.mobile.ui.chat.ChatViewModel
 import com.chatbotai.mobile.ui.history.HistoryScreen
-import com.chatbotai.mobile.ui.materials.MaterialDetailScreen
+import com.chatbotai.mobile.ui.materials.RpsTopicDetailScreen
 import com.chatbotai.mobile.ui.materials.MaterialsScreen
+import com.chatbotai.mobile.ui.materials.MaterialsViewModel
 import com.chatbotai.mobile.ui.navigation.Routes
 import com.chatbotai.mobile.ui.notifications.NotificationsScreen
+import com.chatbotai.mobile.ui.notifications.NotificationsViewModel
 import com.chatbotai.mobile.ui.onboarding.OnboardingScreen
 import com.chatbotai.mobile.ui.profile.EditProfileScreen
+import com.chatbotai.mobile.ui.profile.ProfileEditViewModel
 import com.chatbotai.mobile.ui.profile.ProfileScreen
 import com.chatbotai.mobile.ui.search.SearchScreen
+import com.chatbotai.mobile.ui.search.SearchViewModel
 import com.chatbotai.mobile.ui.settings.SettingsScreen
 import com.chatbotai.mobile.ui.splash.SplashScreen
 import com.chatbotai.mobile.ui.theme.NetbotTheme
+import com.chatbotai.mobile.data.model.ChatSession
 
 @Composable
-fun NetbotApp(
-    appViewModel: AppViewModel = viewModel(),
-) {
-    val settings by appViewModel.settings.collectAsStateWithLifecycle()
-    val profile by appViewModel.profile.collectAsStateWithLifecycle()
-    val notifications by appViewModel.notifications.collectAsStateWithLifecycle()
-    val savedMaterials by appViewModel.savedMaterials.collectAsStateWithLifecycle()
+fun NetbotApp() {
     val context = LocalContext.current
-
     val container = remember(context) {
         (context.applicationContext as NetbotApplication).container
     }
+    val appViewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
+
+    val settings by appViewModel.settings.collectAsStateWithLifecycle()
+    val profile by appViewModel.profile.collectAsStateWithLifecycle()
+
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
     val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(container))
+    val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
+    val materialsViewModel: MaterialsViewModel = viewModel(factory = MaterialsViewModel.factory(container))
+    val notificationsViewModel: NotificationsViewModel =
+        viewModel(factory = NotificationsViewModel.factory(container))
+    val profileEditViewModel: ProfileEditViewModel =
+        viewModel(factory = ProfileEditViewModel.factory(container))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
+    val notificationsState by notificationsViewModel.state.collectAsStateWithLifecycle()
+    val profileEditState by profileEditViewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var startRoute by remember { mutableStateOf<String?>(null) }
     var startupFailed by remember { mutableStateOf(false) }
     var startupAttempt by remember { mutableStateOf(0) }
+
+    val session by container.sessionManager.session.collectAsStateWithLifecycle()
+
+    // Profil mengikuti akun yang login; logout mengosongkannya.
+    LaunchedEffect(session?.userId, session?.name, session?.email) {
+        appViewModel.syncSessionProfile(session?.name, session?.email)
+    }
+
+    // Notifikasi real: muat setelah login, bersihkan saat logout.
+    LaunchedEffect(session?.userId) {
+        if (session == null) {
+            notificationsViewModel.clear()
+        } else {
+            notificationsViewModel.load()
+        }
+    }
+
+    // Auto-reconnect global: berlaku dari layar mana pun, bukan hanya Chat.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, startRoute, session?.userId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (
+                event == Lifecycle.Event.ON_START &&
+                startRoute == Routes.Chat &&
+                session != null
+            ) {
+                chatViewModel.onAppForeground()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     NetbotTheme(themeMode = settings.themeMode) {
         val navController = rememberNavController()
@@ -221,7 +270,7 @@ fun NetbotApp(
                         chatViewModel.newChat()
                         returnToChat()
                     },
-                    onRefresh = chatViewModel::refreshSessions,
+                    onRefresh = chatViewModel::retryAfterReconnect,
                     onDeleteSession = { session -> chatViewModel.deleteSession(session.id) },
                     onDismissError = chatViewModel::clearHistoryError,
                 )
@@ -229,40 +278,52 @@ fun NetbotApp(
 
             composable(Routes.Search) {
                 SearchScreen(
-                    hits = appViewModel.searchHits,
+                    viewModel = searchViewModel,
                     onBack = { navController.popBackStack() },
-                    // Pencarian percakapan masih data contoh (di luar scope v1,
-                    // keputusan #6): jangan buka thread palsu.
-                    onOpenHit = { demoToast(context) },
-                )
-            }
-
-            composable(Routes.Materials) {
-                MaterialsScreen(
-                    materials = appViewModel.materials,
-                    savedIds = savedMaterials,
-                    onBack = { navController.popBackStack() },
-                    onOpenMaterial = { material ->
-                        navController.navigate(Routes.materialDetail(material.id))
+                    onOpenHit = { hit ->
+                        chatViewModel.openSession(
+                            ChatSession(
+                                id = hit.sessionId,
+                                title = hit.sessionTitle,
+                                group = hit.group,
+                                time = hit.time,
+                                preview = hit.snippet,
+                            ),
+                        )
+                        returnToChat()
                     },
                 )
             }
 
-            composable(Routes.MaterialDetail) { entry ->
-                val material = appViewModel.materialById(entry.arguments?.getString("materialId"))
-                if (material == null) {
-                    androidx.compose.runtime.LaunchedEffect(Unit) {
-                        navController.popBackStack()
-                    }
+            composable(Routes.Materials) {
+                val materialsState by materialsViewModel.state.collectAsStateWithLifecycle()
+
+                LaunchedEffect(Unit) { materialsViewModel.load() }
+
+                MaterialsScreen(
+                    state = materialsState,
+                    onBack = { navController.popBackStack() },
+                    onOpenTopic = { topic ->
+                        navController.navigate(Routes.topicDetail(topic.id))
+                    },
+                    onRetry = materialsViewModel::retry,
+                )
+            }
+
+            composable(Routes.TopicDetail) { entry ->
+                val topicId = entry.arguments?.getString("topicId")?.toLongOrNull()
+                val topic = topicId?.let { materialsViewModel.topicById(it) }
+
+                if (topic == null) {
+                    LaunchedEffect(Unit) { navController.popBackStack() }
                 } else {
-                    MaterialDetailScreen(
-                        material = material,
-                        saved = material.id in savedMaterials,
+                    RpsTopicDetailScreen(
+                        topic = topic,
                         onBack = { navController.popBackStack() },
-                        onToggleSaved = { appViewModel.toggleSavedMaterial(material.id) },
                         onExplain = {
                             chatViewModel.newChat()
-                            chatViewModel.send("Explain ${material.title} with a simple example.")
+                            chatViewModel.selectTopic(topic)
+                            chatViewModel.send("Jelaskan materi ini")
                             returnToChat()
                         },
                     )
@@ -279,20 +340,30 @@ fun NetbotApp(
             }
 
             composable(Routes.EditProfile) {
+                LaunchedEffect(profileEditState.saved) {
+                    profileEditState.saved?.let { saved ->
+                        appViewModel.updateProfile(saved.name, saved.email, saved.focus)
+                        profileEditViewModel.consumeSaved()
+                        navController.popBackStack()
+                    }
+                }
+
                 EditProfileScreen(
                     profile = profile,
+                    isSaving = profileEditState.isSaving,
+                    error = profileEditState.error,
                     onBack = { navController.popBackStack() },
                     onSave = { name, email, focus ->
-                        appViewModel.updateProfile(name, email, focus)
-                        navController.popBackStack()
+                        profileEditViewModel.save(name, email, focus)
                     },
+                    onClearError = profileEditViewModel::clearError,
                 )
             }
 
             composable(Routes.Settings) {
                 SettingsScreen(
                     settings = settings,
-                    unreadNotifications = notifications.count { it.unread },
+                    unreadNotifications = notificationsState.unread,
                     onBack = { navController.popBackStack() },
                     onThemeChange = appViewModel::setThemeMode,
                     onStudyRemindersChange = appViewModel::setStudyReminders,
@@ -307,11 +378,15 @@ fun NetbotApp(
             }
 
             composable(Routes.Notifications) {
+                LaunchedEffect(Unit) { notificationsViewModel.load() }
+
                 NotificationsScreen(
-                    notifications = notifications,
+                    state = notificationsState,
                     onBack = { navController.popBackStack() },
                     onOpenSettings = { navController.navigate(Routes.Settings) },
-                    onMarkAllRead = appViewModel::markAllNotificationsRead,
+                    onMarkAllRead = notificationsViewModel::markAllRead,
+                    onRead = notificationsViewModel::markRead,
+                    onRetry = { notificationsViewModel.load(force = true) },
                 )
             }
         }
@@ -321,3 +396,12 @@ fun NetbotApp(
 private fun demoToast(context: android.content.Context) {
     Toast.makeText(context, "Belum tersedia di demo ini.", Toast.LENGTH_SHORT).show()
 }
+
+/** Tipe file yang bisa dipilih; backend tetap memvalidasi ulang ekstensi/MIME. */
+private val MATERIAL_MIME_TYPES = arrayOf(
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+)

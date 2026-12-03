@@ -10,6 +10,7 @@ object Routes {
     const val History = "history"
     const val Search = "search"
     const val Materials = "materials"
+    const val TopicDetail = "topic/{topicId}"
     const val MaterialDetail = "material/{materialId}"
     const val Profile = "profile"
     const val EditProfile = "edit-profile"
@@ -17,4 +18,6 @@ object Routes {
     const val Notifications = "notifications"
 
     fun materialDetail(materialId: String): String = "material/$materialId"
+
+    fun topicDetail(topicId: Long): String = "topic/$topicId"
 }

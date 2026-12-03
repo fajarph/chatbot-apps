@@ -25,12 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,7 +43,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.chatbotai.mobile.data.model.SearchHit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chatbotai.mobile.data.model.MessageSearchHit
 import com.chatbotai.mobile.ui.components.NetbotDivider
 import com.chatbotai.mobile.ui.components.NetbotScreen
 import com.chatbotai.mobile.ui.components.NetbotTopBar
@@ -53,30 +52,20 @@ import com.chatbotai.mobile.ui.icons.NetbotIcons
 
 @Composable
 fun SearchScreen(
-    hits: List<SearchHit>,
+    viewModel: SearchViewModel,
     onBack: () -> Unit,
-    onOpenHit: (SearchHit) -> Unit,
+    onOpenHit: (MessageSearchHit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var query by rememberSaveable { mutableStateOf("subnet") }
-
-    val results = remember(hits, query) {
-        val term = query.trim()
-        if (term.isEmpty()) {
-            hits
-        } else {
-            hits.filter {
-                it.title.contains(term, ignoreCase = true) ||
-                    it.snippet.contains(term, ignoreCase = true)
-            }
-        }
-    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val query = state.query
+    val results = state.results
 
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Search conversations",
+                title = "Cari percakapan",
                 onBack = onBack,
                 onAction = {
                     Toast.makeText(context, "Filter belum tersedia di demo ini.", Toast.LENGTH_SHORT).show()
@@ -95,8 +84,8 @@ fun SearchScreen(
         ) {
             SearchField(
                 value = query,
-                onValueChange = { query = it },
-                onClear = { query = "" },
+                onValueChange = viewModel::onQueryChange,
+                onClear = { viewModel.onQueryChange("") },
                 modifier = Modifier.padding(top = 8.dp),
             )
 
@@ -108,31 +97,67 @@ fun SearchScreen(
             ) {
                 Text(
                     text = if (results.size == 1) {
-                        "1 conversation found"
+                        "1 percakapan ditemukan"
                     } else {
-                        "${results.size} conversations found"
+                        "${results.size} percakapan ditemukan"
                     },
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "Most relevant",
+                    text = "Paling relevan",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             if (results.isEmpty()) {
-                Text(
-                    text = "No conversations match \u201C${query.trim()}\u201D. Try a shorter phrase.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 48.dp),
-                )
+                when {
+                    state.isLoading -> Text(
+                        text = "Mencari…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 48.dp),
+                    )
+                    state.error != null -> Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = state.error.orEmpty(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = viewModel::retry) {
+                            Text("Coba lagi")
+                        }
+                    }
+                    state.hasSearched -> Text(
+                        text = "Tidak ada pesan yang cocok dengan \u201C${query.trim()}\u201D. Coba kata kunci yang lebih pendek.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 48.dp),
+                    )
+                    else -> Text(
+                        text = "Ketik minimal 2 karakter untuk mulai mencari.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 48.dp),
+                    )
+                }
             } else {
                 results.forEach { hit ->
                     SearchResultRow(
@@ -147,7 +172,7 @@ fun SearchScreen(
             Spacer(Modifier.height(28.dp))
 
             Text(
-                text = "Searching your saved conversations only.",
+                text = "Hanya mencari di percakapan yang tersimpan.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -207,7 +232,7 @@ private fun SearchField(
             decorationBox = { inner ->
                 if (value.isEmpty()) {
                     Text(
-                        text = "Search your conversations",
+                        text = "Cari di percakapanmu",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -230,7 +255,7 @@ private fun SearchField(
 
 @Composable
 private fun SearchResultRow(
-    hit: SearchHit,
+    hit: MessageSearchHit,
     query: String,
     onClick: () -> Unit,
 ) {
@@ -256,7 +281,7 @@ private fun SearchResultRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = hit.title,
+                    text = hit.sessionTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),

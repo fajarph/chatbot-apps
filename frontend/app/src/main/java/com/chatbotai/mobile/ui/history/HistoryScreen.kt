@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.ui.components.NetbotButton
@@ -66,7 +67,7 @@ fun HistoryScreen(
     NetbotScreen(
         topBar = {
             NetbotTopBar(
-                title = "Chat History",
+                title = "Riwayat chat",
                 onBack = onBack,
                 onAction = onOpenSearch,
                 actionIcon = NetbotIcons.Search,
@@ -96,8 +97,8 @@ fun HistoryScreen(
                     .padding(horizontal = 24.dp),
             ) {
                 PageHeader(
-                    title = "Keep the thread.",
-                    description = "Your questions, ideas and lightbulb moments.",
+                    title = "Jaga benang merahnya.",
+                    description = "Pertanyaan, ide, dan momen pencerahanmu.",
                 )
 
                 sessions.groupBy { it.group }.forEach { (group, items) ->
@@ -124,7 +125,7 @@ fun HistoryScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             NetbotButton(
-                text = if (sessions.isEmpty()) "Start your first chat" else "Start a new chat",
+                text = if (sessions.isEmpty()) "Mulai chat pertama" else "Mulai chat baru",
                 onClick = onNewChat,
                 icon = NetbotIcons.Plus,
             )
@@ -214,6 +215,16 @@ private fun HistoryRow(
             val meta = listOf(session.group, session.time)
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
+            if (session.preview.isNotBlank()) {
+                Text(
+                    text = session.preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             Text(
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
@@ -312,7 +323,7 @@ private fun EmptyHistory(
         }
 
         Text(
-            text = "Every idea starts\nwith a question.",
+            text = "Setiap ide dimulai\ndari pertanyaan.",
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
@@ -320,7 +331,7 @@ private fun EmptyHistory(
         )
 
         Text(
-            text = "No conversations yet. Start a chat and your learning threads will appear here.",
+            text = "Belum ada percakapan. Mulai chat dan alur belajarmu akan muncul di sini.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -328,12 +339,12 @@ private fun EmptyHistory(
         )
 
         SectionLabel(
-            text = "Not sure where to start?",
+            text = "Bingung mau mulai dari mana?",
             modifier = Modifier.padding(top = 36.dp),
         )
 
         Text(
-            text = "\u201CExplain the OSI model simply.\u201D",
+            text = "\u201CJelaskan model OSI dengan sederhana.\u201D",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.secondary,
             textAlign = TextAlign.Center,
@@ -343,7 +354,7 @@ private fun EmptyHistory(
         Spacer(Modifier.weight(1f))
 
         Text(
-            text = "A fresh space. All yours.",
+            text = "Ruang baru. Sepenuhnya milikmu.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 16.dp),
