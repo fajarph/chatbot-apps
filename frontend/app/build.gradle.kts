@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,11 +7,19 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Kredensial signing release. File ini TIDAK di-commit (lihat .gitignore).
+// Kalau tidak ada, release tetap bisa dibuild tapi menghasilkan APK unsigned.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 // Base URL API. Override tanpa mengubah kode:
 //   .\gradlew.bat :app:assembleDebug -PAPI_BASE_URL=http://192.168.1.10:5000
 val apiBaseUrlOverride = (findProperty("API_BASE_URL") as String?)?.trim()?.takeIf { it.isNotEmpty() }
 val debugApiBaseUrl = apiBaseUrlOverride ?: "http://10.0.2.2:5000"
-val releaseApiBaseUrl = apiBaseUrlOverride ?: "https://ganti-domain-anda.example"
+// Domain ngrok tetap proyek (lihat README). Butuh mesin dev + ngrok hidup.
+val releaseApiBaseUrl = apiBaseUrlOverride ?: "https://direction-stylishly-jubilant.ngrok-free.dev"
 
 android {
     namespace = "com.chatbotai.mobile"
@@ -24,6 +34,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Emulator memetakan host ke 10.0.2.2. Untuk device fisik pakai
@@ -32,6 +53,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -91,6 +113,7 @@ dependencies {
     // Dipakai di ApiClient (main source set) untuk logging level BASIC saat debug,
     // jadi harus tersedia juga saat kompilasi release.
     implementation(libs.okhttp.logging)
+    implementation(libs.coil.compose)
     implementation(libs.androidx.datastore.preferences)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
