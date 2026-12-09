@@ -1,5 +1,6 @@
 package com.chatbotai.mobile.ui.profile
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,9 +25,13 @@ data class ProfileEditUiState(
     val isSaving: Boolean = false,
     val error: String? = null,
     val saved: ProfileSaved? = null,
+    val isUploadingAvatar: Boolean = false,
+    val avatarError: String? = null,
+    /** Path avatar baru dari server; dikonsumsi setelah profil diperbarui. */
+    val uploadedAvatarUrl: String? = null,
 )
 
-/** Menyimpan nama/email ke backend; `focus` tetap lokal (belum ada kolomnya). */
+/** Menyimpan nama/email/fokus ke backend dan mengunggah foto profil. */
 class ProfileEditViewModel(
     private val authRepository: AuthRepository,
 ) : ViewModel() {
@@ -34,19 +39,26 @@ class ProfileEditViewModel(
     private val _state = MutableStateFlow(ProfileEditUiState())
     val state: StateFlow<ProfileEditUiState> = _state.asStateFlow()
 
-    fun save(name: String, email: String, focus: String) {
+    fun save(name: String, email: String, focus: String, initialFocus: String) {
         if (_state.value.isSaving) return
 
         _state.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            when (val result = authRepository.updateProfile(name, email)) {
+            val result = authRepository.updateProfile(
+                name = name,
+                email = email,
+                // Hanya kirim fokus kalau benar-benar diubah pengguna, supaya
+                // nilai default tampilan tidak menimpa fokus tersimpan.
+                focusCourse = focus.takeIf { it.isNotBlank() && it != initialFocus },
+            )
+            when (result) {
                 is ApiResult.Success -> _state.update {
                     it.copy(
                         isSaving = false,
                         saved = ProfileSaved(
                             name = result.data.name.orEmpty(),
                             email = result.data.email.orEmpty(),
-                            focus = focus,
+                            focus = result.data.focusCourse ?: focus,
                         ),
                     )
                 }
@@ -57,8 +69,32 @@ class ProfileEditViewModel(
         }
     }
 
+    fun uploadAvatar(uri: Uri) {
+        if (_state.value.isUploadingAvatar) return
+
+        _state.update { it.copy(isUploadingAvatar = true, avatarError = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.uploadAvatar(uri)) {
+                is ApiResult.Success -> _state.update {
+                    it.copy(isUploadingAvatar = false, uploadedAvatarUrl = result.data)
+                }
+                is ApiResult.Failure -> _state.update {
+                    it.copy(isUploadingAvatar = false, avatarError = result.error.message)
+                }
+            }
+        }
+    }
+
     fun consumeSaved() {
         _state.update { it.copy(saved = null) }
+    }
+
+    fun consumeUploadedAvatar() {
+        _state.update { it.copy(uploadedAvatarUrl = null) }
+    }
+
+    fun consumeAvatarError() {
+        _state.update { it.copy(avatarError = null) }
     }
 
     fun clearError() {

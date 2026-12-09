@@ -49,6 +49,7 @@ data class ChatStreamEventDto(
     val sessionTitle: String? = null,
     val references: List<ReferenceDto>? = null,
     val materialsUsed: List<String>? = null,
+    val images: List<ChatImageDto>? = null,
     val statusCode: Int? = null,
     val message: String? = null,
 )

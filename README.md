@@ -11,8 +11,8 @@ Panduan setup lengkap (prasyarat, environment, troubleshooting, deploy) ada di
 
 | Bagian | Status |
 |---|---|
-| `backend/backend` | API berjalan: auth JWT, chat (Gemini/DeepSeek), riwayat, materi, RPS, RAG multi-tahap |
-| `frontend` | Auth, chat streaming (lampiran file/gambar), riwayat, pencarian, materi RPS + detail, edit profil, dan notifikasi memakai backend sungguhan (`Retrofit` + token terenkripsi) |
+| `backend/backend` | API berjalan: auth JWT, chat (Gemini/DeepSeek), riwayat, materi, RPS, RAG multi-tahap. Fokus belajar (`GET /api/courses`, `PATCH /api/auth/me`), foto profil (`/api/auth/me/avatar`), dan ekstraksi gambar materi (PDF/PPTX/DOCX → `material_images` → ikut di balasan chat) |
+| `frontend` | Auth, chat streaming (lampiran file/gambar, gambar materi ditampilkan di balasan), riwayat, pencarian, materi RPS + detail, profil + foto profil, layar Fokus belajar, pengaturan, dan notifikasi memakai backend sungguhan (`Retrofit` + token terenkripsi) |
 
 Status tiket per sprint dan catatan yang belum selesai ada di
 [`docs/HANDOFF.md`](docs/HANDOFF.md). Rencana integrasi, kontrak API, temuan, dan

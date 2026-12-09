@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.chatbotai.mobile.data.model.ChatSession
 import com.chatbotai.mobile.data.model.UserProfile
+import com.chatbotai.mobile.ui.components.NetbotAvatar
 import com.chatbotai.mobile.ui.components.NetbotButton
 import com.chatbotai.mobile.ui.components.SectionLabel
 import com.chatbotai.mobile.ui.icons.NetbotIcons
@@ -213,11 +215,11 @@ fun ChatSidebar(
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = NetbotIcons.User,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.secondary,
+                        NetbotAvatar(
+                            initials = profile.initials,
+                            avatarUrl = profile.avatarUrl,
+                            size = 32.dp,
+                            textSize = 12.sp,
                         )
                         Column(modifier = Modifier.padding(start = 14.dp)) {
                             Text(

@@ -71,6 +71,14 @@ class ApiClient(
     val topics: TopicApi = retrofit.create(TopicApi::class.java)
     val materials: MaterialApi = retrofit.create(MaterialApi::class.java)
     val notifications: NotificationApi = retrofit.create(NotificationApi::class.java)
+    val courses: CourseApi = retrofit.create(CourseApi::class.java)
+
+    /**
+     * OkHttp yang sama dengan API (Authorization + bypass ngrok). Dipakai Coil
+     * agar `GET api/auth/avatar/{userId}` ikut terautentikasi.
+     */
+    val imageHttpClient: OkHttpClient
+        get() = httpClient
 
     /**
      * Membuka koneksi SSE ke `POST /api/chat/stream`. Pemanggil wajib menutup

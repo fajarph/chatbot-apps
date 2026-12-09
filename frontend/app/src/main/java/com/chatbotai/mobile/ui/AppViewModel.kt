@@ -7,8 +7,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.chatbotai.mobile.AppContainer
 import com.chatbotai.mobile.data.MockData
+import com.chatbotai.mobile.data.auth.AuthRepository
 import com.chatbotai.mobile.data.model.Material
 import com.chatbotai.mobile.data.model.UserProfile
+import com.chatbotai.mobile.data.remote.ApiResult
 import com.chatbotai.mobile.data.settings.SettingsStore
 import com.chatbotai.mobile.data.settings.StoredSettings
 import com.chatbotai.mobile.ui.theme.ThemeMode
@@ -26,7 +28,10 @@ data class AppSettings(
     val language: String = "Bahasa Indonesia",
 )
 
-class AppViewModel(private val settingsStore: SettingsStore) : ViewModel() {
+class AppViewModel(
+    private val settingsStore: SettingsStore,
+    private val authRepository: AuthRepository,
+) : ViewModel() {
 
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -37,7 +42,7 @@ class AppViewModel(private val settingsStore: SettingsStore) : ViewModel() {
         UserProfile(
             name = "",
             email = "",
-            focus = "Jaringan komputer",
+            focus = "",
         ),
     )
     val profile: StateFlow<UserProfile> = _profile.asStateFlow()
@@ -89,10 +94,47 @@ class AppViewModel(private val settingsStore: SettingsStore) : ViewModel() {
     /**
      * Menyelaraskan profil dengan akun yang sedang login. Dipanggil setiap
      * `SessionManager.session` berubah; nilai null (logout) mengosongkan profil
-     * agar data user sebelumnya tidak tertinggal.
+     * agar data user sebelumnya tidak tertinggal. Fokus/avatar null tidak
+     * menghapus nilai yang sudah tampil (mis. saat sesi baru berisi token saja).
      */
-    fun syncSessionProfile(name: String?, email: String?) {
-        _profile.update { it.copy(name = name.orEmpty(), email = email.orEmpty()) }
+    fun syncSessionProfile(
+        name: String?,
+        email: String?,
+        focusCourse: String? = null,
+        avatarUrl: String? = null,
+    ) {
+        _profile.update {
+            it.copy(
+                name = name.orEmpty(),
+                email = email.orEmpty(),
+                focus = focusCourse ?: it.focus,
+                avatarUrl = avatarUrl,
+            )
+        }
+    }
+
+    /** Logout: jangan tinggalkan identitas/foto akun sebelumnya. */
+    fun clearProfile() {
+        _profile.value = UserProfile(name = "", email = "", focus = "")
+    }
+
+    /**
+     * Mengambil `/api/auth/me` setelah login/restore agar fokus dan avatar
+     * berasal dari server, bukan hanya dari respons login.
+     */
+    fun refreshProfile() {
+        viewModelScope.launch {
+            when (val result = authRepository.me()) {
+                is ApiResult.Success -> syncSessionProfile(
+                    name = result.data.name,
+                    email = result.data.email,
+                    focusCourse = result.data.focusCourse,
+                    avatarUrl = result.data.avatarUrl,
+                )
+                // Gagal jaringan: biarkan data sesi yang ada; 401 ditangani AuthInterceptor.
+                is ApiResult.Failure -> Unit
+            }
+        }
     }
 
     fun toggleSavedMaterial(id: String) {
@@ -105,11 +147,15 @@ class AppViewModel(private val settingsStore: SettingsStore) : ViewModel() {
         _profile.update { it.copy(name = name, email = email, focus = focus) }
     }
 
+    fun updateAvatar(avatarUrl: String?) {
+        _profile.update { it.copy(avatarUrl = avatarUrl) }
+    }
+
     fun materialById(id: String?): Material? = materials.firstOrNull { it.id == id }
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AppViewModel(container.settingsStore) }
+            initializer { AppViewModel(container.settingsStore, container.authRepository) }
         }
     }
 }

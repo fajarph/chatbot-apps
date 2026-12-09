@@ -501,6 +501,7 @@ class ChatViewModel(
                                 source = event.source,
                                 references = event.references,
                                 materialsUsed = event.materialsUsed,
+                                images = event.images,
                                 isStreaming = false,
                             )
                             state.copy(

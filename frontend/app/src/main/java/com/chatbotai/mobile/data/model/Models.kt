@@ -45,6 +45,7 @@ data class UserProfile(
     val name: String,
     val email: String,
     val focus: String,
+    val avatarUrl: String? = null,
 ) {
     val initials: String
         get() = name.split(" ")
@@ -60,4 +61,15 @@ data class SearchHit(
     val snippet: String,
     val meta: String,
     val conversation: Conversation,
+)
+
+/** Mata kuliah yang punya dokumen RPS; `id` dipakai sebagai `focusRpsDocumentId`. */
+data class StudyCourse(
+    val id: Long,
+    val name: String,
+    val code: String? = null,
+    val sks: Int? = null,
+    val semester: Int? = null,
+    val meetings: Int? = null,
+    val isAvailable: Boolean = true,
 )

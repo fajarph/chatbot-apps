@@ -38,6 +38,7 @@ fun ProfileScreen(
     profile: UserProfile,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStudyFocus: () -> Unit,
     onEditProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -63,6 +64,7 @@ fun ProfileScreen(
         ) {
             NetbotAvatar(
                 initials = profile.initials,
+                avatarUrl = profile.avatarUrl,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 28.dp),
@@ -115,10 +117,10 @@ fun ProfileScreen(
 
             NetbotRow(
                 title = "Fokus belajar",
-                subtitle = profile.focus,
+                subtitle = profile.focus.ifBlank { null },
                 icon = NetbotIcons.GraduationCap,
                 prominent = true,
-                onClick = onEditProfile,
+                onClick = onOpenStudyFocus,
             )
 
             NetbotDivider()

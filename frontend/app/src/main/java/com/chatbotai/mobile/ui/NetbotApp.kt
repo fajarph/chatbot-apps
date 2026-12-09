@@ -42,6 +42,8 @@ import com.chatbotai.mobile.ui.onboarding.OnboardingScreen
 import com.chatbotai.mobile.ui.profile.EditProfileScreen
 import com.chatbotai.mobile.ui.profile.ProfileEditViewModel
 import com.chatbotai.mobile.ui.profile.ProfileScreen
+import com.chatbotai.mobile.ui.profile.StudyFocusScreen
+import com.chatbotai.mobile.ui.profile.StudyFocusViewModel
 import com.chatbotai.mobile.ui.search.SearchScreen
 import com.chatbotai.mobile.ui.search.SearchViewModel
 import com.chatbotai.mobile.ui.settings.SettingsScreen
@@ -68,10 +70,13 @@ fun NetbotApp() {
         viewModel(factory = NotificationsViewModel.factory(container))
     val profileEditViewModel: ProfileEditViewModel =
         viewModel(factory = ProfileEditViewModel.factory(container))
+    val studyFocusViewModel: StudyFocusViewModel =
+        viewModel(factory = StudyFocusViewModel.factory(container))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val notificationsState by notificationsViewModel.state.collectAsStateWithLifecycle()
     val profileEditState by profileEditViewModel.state.collectAsStateWithLifecycle()
+    val studyFocusState by studyFocusViewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var startRoute by remember { mutableStateOf<String?>(null) }
@@ -81,8 +86,24 @@ fun NetbotApp() {
     val session by container.sessionManager.session.collectAsStateWithLifecycle()
 
     // Profil mengikuti akun yang login; logout mengosongkannya.
-    LaunchedEffect(session?.userId, session?.name, session?.email) {
-        appViewModel.syncSessionProfile(session?.name, session?.email)
+    LaunchedEffect(
+        session?.userId,
+        session?.name,
+        session?.email,
+        session?.focusCourse,
+        session?.avatarUrl,
+    ) {
+        val currentSession = session
+        if (currentSession == null) {
+            appViewModel.clearProfile()
+        } else {
+            appViewModel.syncSessionProfile(
+                name = currentSession.name,
+                email = currentSession.email,
+                focusCourse = currentSession.focusCourse,
+                avatarUrl = currentSession.avatarUrl,
+            )
+        }
     }
 
     // Notifikasi real: muat setelah login, bersihkan saat logout.
@@ -198,6 +219,8 @@ fun NetbotApp() {
                 LaunchedEffect(authState.isSuccess) {
                     if (authState.isSuccess) {
                         authViewModel.consumeSuccess()
+                        // Respons login mungkin belum memuat fokus/avatar.
+                        appViewModel.refreshProfile()
                         clearStackTo(Routes.Chat)
                     }
                 }
@@ -218,6 +241,8 @@ fun NetbotApp() {
                 LaunchedEffect(authState.isSuccess) {
                     if (authState.isSuccess) {
                         authViewModel.consumeSuccess()
+                        // Respons login mungkin belum memuat fokus/avatar.
+                        appViewModel.refreshProfile()
                         clearStackTo(Routes.Chat)
                     }
                 }
@@ -335,7 +360,33 @@ fun NetbotApp() {
                     profile = profile,
                     onBack = { navController.popBackStack() },
                     onOpenSettings = { navController.navigate(Routes.Settings) },
+                    onOpenStudyFocus = { navController.navigate(Routes.StudyFocus) },
                     onEditProfile = { navController.navigate(Routes.EditProfile) },
+                )
+            }
+
+            composable(Routes.StudyFocus) {
+                LaunchedEffect(Unit) { studyFocusViewModel.load() }
+
+                LaunchedEffect(studyFocusState.saved) {
+                    studyFocusState.saved?.let { saved ->
+                        appViewModel.updateProfile(profile.name, profile.email, saved.courseName)
+                        studyFocusViewModel.consumeSaved()
+                        Toast.makeText(
+                            context,
+                            "Fokus belajar diperbarui.",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        navController.popBackStack()
+                    }
+                }
+
+                StudyFocusScreen(
+                    state = studyFocusState,
+                    onBack = { navController.popBackStack() },
+                    onSelectCourse = studyFocusViewModel::selectCourse,
+                    onRetry = studyFocusViewModel::retry,
+                    onSave = studyFocusViewModel::save,
                 )
             }
 
@@ -348,14 +399,30 @@ fun NetbotApp() {
                     }
                 }
 
+                LaunchedEffect(profileEditState.uploadedAvatarUrl) {
+                    val avatarUrl = profileEditState.uploadedAvatarUrl ?: return@LaunchedEffect
+                    appViewModel.updateAvatar(avatarUrl)
+                    profileEditViewModel.consumeUploadedAvatar()
+                    Toast.makeText(context, "Foto profil diperbarui.", Toast.LENGTH_SHORT).show()
+                }
+
+                LaunchedEffect(profileEditState.avatarError) {
+                    val message = profileEditState.avatarError ?: return@LaunchedEffect
+                    profileEditViewModel.consumeAvatarError()
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+
                 EditProfileScreen(
                     profile = profile,
                     isSaving = profileEditState.isSaving,
+                    isUploadingAvatar = profileEditState.isUploadingAvatar,
                     error = profileEditState.error,
                     onBack = { navController.popBackStack() },
                     onSave = { name, email, focus ->
-                        profileEditViewModel.save(name, email, focus)
+                        profileEditViewModel.save(name, email, focus, profile.focus)
                     },
+                    onPickAvatar = profileEditViewModel::uploadAvatar,
+                    onOpenStudyFocus = { navController.navigate(Routes.StudyFocus) },
                     onClearError = profileEditViewModel::clearError,
                 )
             }

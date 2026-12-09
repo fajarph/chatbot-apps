@@ -44,6 +44,8 @@ data class ChatRequestDto(
     @SerialName("client_message_id") val clientMessageId: String,
     /** Topik RPS yang dipilih; null = tanpa konteks pertemuan. */
     val topicId: Long? = null,
+    /** Fokus belajar aktif dari Profil; null = tidak dikirim. */
+    val focusCourse: String? = null,
 )
 
 @Serializable
@@ -53,6 +55,20 @@ data class ChatResponseDto(
     val sessionTitle: String? = null,
     val materialsUsed: List<String>? = null,
     val references: List<ReferenceDto>? = null,
+    val images: List<ChatImageDto>? = null,
+)
+
+/**
+ * Gambar materi yang ikut jawaban. `url` berupa path relatif backend; klien
+ * meresolusikannya lewat image loader yang sama dengan avatar.
+ */
+@Serializable
+data class ChatImageDto(
+    val id: Long,
+    val materialId: Long,
+    val url: String,
+    val caption: String = "",
+    val pageNumber: Int? = null,
 )
 
 @Serializable
@@ -99,6 +115,7 @@ data class MessageDto(
     val message: String,
     val source: String? = null,
     val references: List<ReferenceDto>? = null,
+    val images: List<ChatImageDto>? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 

@@ -13,6 +13,7 @@ sealed interface ChatStreamEvent {
         val source: String?,
         val references: List<MessageReference>,
         val materialsUsed: List<String>,
+        val images: List<ChatImage> = emptyList(),
     ) : ChatStreamEvent
 
     data class Failure(val error: ApiError, val sessionId: Long?) : ChatStreamEvent

@@ -14,6 +14,7 @@ object Routes {
     const val MaterialDetail = "material/{materialId}"
     const val Profile = "profile"
     const val EditProfile = "edit-profile"
+    const val StudyFocus = "study-focus"
     const val Settings = "settings"
     const val Notifications = "notifications"
 

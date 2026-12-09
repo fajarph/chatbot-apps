@@ -1,5 +1,6 @@
 package com.chatbotai.mobile.data
 
+import com.chatbotai.mobile.data.model.ChatImage
 import com.chatbotai.mobile.data.model.ChatMessage
 import com.chatbotai.mobile.data.model.ChatOutcome
 import com.chatbotai.mobile.data.model.ChatReply
@@ -15,6 +16,7 @@ import com.chatbotai.mobile.data.remote.ApiClient
 import com.chatbotai.mobile.data.remote.ApiError
 import com.chatbotai.mobile.data.remote.ApiJson
 import com.chatbotai.mobile.data.remote.ChatApi
+import com.chatbotai.mobile.data.remote.ChatImageDto
 import com.chatbotai.mobile.data.remote.ChatStreamEventDto
 import com.chatbotai.mobile.data.remote.TopicApi
 import com.chatbotai.mobile.data.remote.ChatRequestDto
@@ -44,6 +46,8 @@ class RemoteChatRepository(
     private val api: ChatApi,
     private val topicApi: TopicApi,
     private val apiClient: ApiClient,
+    /** Fokus belajar aktif; null = tidak ada pilihan tersimpan. */
+    private val focusCourseProvider: () -> String? = { null },
 ) : ChatRepository {
 
     override suspend fun send(
@@ -60,7 +64,17 @@ class RemoteChatRepository(
             }
         }
 
-        return when (val result = apiCall { api.send(ChatRequestDto(id!!, prompt, clientMessageId, topicId)) }) {
+        return when (val result = apiCall {
+            api.send(
+                ChatRequestDto(
+                    sessionId = id!!,
+                    message = prompt,
+                    clientMessageId = clientMessageId,
+                    topicId = topicId,
+                    focusCourse = focusCourseProvider(),
+                )
+            )
+        }) {
             is ApiResult.Failure -> ChatOutcome.Failure(result.error, id)
             is ApiResult.Success -> ChatOutcome.Success(
                 sessionId = id,
@@ -70,6 +84,7 @@ class RemoteChatRepository(
                     sessionTitle = result.data.sessionTitle,
                     materialsUsed = result.data.materialsUsed.orEmpty(),
                     references = result.data.references.orEmpty().map { it.toModel() },
+                    images = result.data.images.orEmpty().map { it.toModel() },
                 ),
             )
         }
@@ -123,7 +138,13 @@ class RemoteChatRepository(
         }
 
         val body = ApiJson.encodeToString(
-            ChatRequestDto(activeSessionId, prompt, clientMessageId, topicId)
+            ChatRequestDto(
+                sessionId = activeSessionId,
+                message = prompt,
+                clientMessageId = clientMessageId,
+                topicId = topicId,
+                focusCourse = focusCourseProvider(),
+            )
         )
 
         withContext(Dispatchers.IO) {
@@ -176,6 +197,7 @@ class RemoteChatRepository(
                                         source = event.source,
                                         references = event.references.orEmpty().map { it.toModel() },
                                         materialsUsed = event.materialsUsed.orEmpty(),
+                                        images = event.images.orEmpty().map { it.toModel() },
                                     )
                                 )
                             }
@@ -223,6 +245,14 @@ private fun ReferenceDto.toModel(): MessageReference = MessageReference(
     slideNumbers = slideNumbers.orEmpty(),
 )
 
+private fun ChatImageDto.toModel(): ChatImage = ChatImage(
+    id = id,
+    materialId = materialId,
+    url = url,
+    caption = caption,
+    pageNumber = pageNumber,
+)
+
 private fun SessionDto.toModel(): ChatSession {
     val (group, time) = sessionLabels(updatedAt)
     return ChatSession(
@@ -239,6 +269,7 @@ private fun MessageDto.toModel(): ChatMessage = ChatMessage(
     text = message,
     source = source,
     references = references.orEmpty().map { it.toModel() },
+    images = images.orEmpty().map { it.toModel() },
 )
 
 private fun SearchResultDto.toModel(): MessageSearchHit {

@@ -8,6 +8,7 @@ data class ChatReply(
     val sessionTitle: String?,
     val references: List<MessageReference> = emptyList(),
     val materialsUsed: List<String> = emptyList(),
+    val images: List<ChatImage> = emptyList(),
 )
 
 data class MessageReference(

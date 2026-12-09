@@ -108,6 +108,12 @@ fun AssistantMessage(
             text = message.text.trim(),
             modifier = Modifier.padding(top = 16.dp),
         )
+        if (message.images.isNotEmpty()) {
+            AnswerImages(
+                images = message.images,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
         // `source` null berarti pesan ini dimuat dari riwayat: sitasi tidak
         // disimpan backend (PRD §6.4 poin 5), jadi jangan tampilkan panel kosong.
         if (message.source != null) {
