@@ -18,6 +18,14 @@ const migrate = async () => {
 
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT 'student' CHECK (role IN ('admin', 'student'));`);
 
+    // Fitur fokus belajar (single RPS) + avatar profil. Kolom
+    // `focus_rps_document_id` sengaja ditambahkan SETELAH tabel rps_documents
+    // dibuat (lihat di bawah) karena butuh foreign key ke tabel tersebut.
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS focus_course VARCHAR(160);`);
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_mime VARCHAR(60);`);
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data BYTEA;`);
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMP;`);
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS rps_documents (
         id SERIAL PRIMARY KEY,
@@ -40,6 +48,9 @@ const migrate = async () => {
     await client.query(
       'ALTER TABLE rps_documents ALTER COLUMN file_path DROP NOT NULL;'
     );
+
+    // FK fokus belajar harus setelah rps_documents ada.
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS focus_rps_document_id INTEGER REFERENCES rps_documents(id) ON DELETE SET NULL;`);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS chat_sessions (
@@ -267,6 +278,26 @@ const migrate = async () => {
         ON notifications(user_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_notifications_user_unread
         ON notifications(user_id) WHERE is_read = FALSE;
+    `);
+
+    // Gambar/figur dari dokumen materi (PDF/PPTX/DOCX). Bytes disimpan di
+    // Postgres (bytea), bukan di disk; `images` pada chat_messages menyimpan
+    // daftar gambar yang ditampilkan bersama jawaban bot.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS material_images (
+        id SERIAL PRIMARY KEY,
+        material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+        page_number INTEGER,
+        image_index INTEGER NOT NULL DEFAULT 0,
+        mime_type VARCHAR(60) NOT NULL,
+        width INTEGER,
+        height INTEGER,
+        byte_size INTEGER NOT NULL,
+        data BYTEA NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_material_images_material ON material_images(material_id, page_number);
+      ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS images JSONB;
     `);
 
     console.log('✅ Migrasi database selesai!');

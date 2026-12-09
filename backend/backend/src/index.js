@@ -10,6 +10,7 @@ const materialRoutes = require('./routes/material');
 const systemRoutes = require('./routes/system');
 const adminRoutes = require('./routes/admin');
 const topicRoutes = require('./routes/topics');
+const courseRoutes = require('./routes/courses');
 const notificationRoutes = require('./routes/notifications');
 const { sendMessage, streamMessage } = require('./controllers/chatController');
 const authMiddleware = require('./middleware/auth');
@@ -63,6 +64,7 @@ app.use('/api/materials', materialRoutes);
 app.use('/api/system', systemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/topics', topicRoutes);
+app.use('/api/courses', courseRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.post('/api/chat', authMiddleware, sendMessage);  // Send message endpoint
 app.post('/api/chat/stream', authMiddleware, streamMessage);  // SSE streaming

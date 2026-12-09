@@ -271,6 +271,77 @@ const countMaterialsByCategory = async (userId, category) => {
   return result.rows[0].total;
 };
 
+const mapImageSummary = (row) => ({
+  id: row.id,
+  materialId: row.material_id,
+  materialTitle: row.material_title ?? null,
+  pageNumber: row.page_number != null ? Number(row.page_number) : null,
+  imageIndex: row.image_index != null ? Number(row.image_index) : 0,
+  mimeType: row.mime_type,
+  width: row.width != null ? Number(row.width) : null,
+  height: row.height != null ? Number(row.height) : null,
+  byteSize: row.byte_size != null ? Number(row.byte_size) : null,
+});
+
+/** Simpan hasil ekstraksi gambar dokumen (bytea di Postgres, tanpa file disk). */
+const insertMaterialImages = async (materialId, images = []) => {
+  let inserted = 0;
+
+  for (const image of images) {
+    if (!image?.data || !Buffer.isBuffer(image.data)) continue;
+
+    await pool.query(
+      `INSERT INTO material_images
+         (material_id, page_number, image_index, mime_type, width, height, byte_size, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        materialId,
+        image.pageNumber ?? null,
+        image.index ?? inserted,
+        image.mimeType,
+        image.width ?? null,
+        image.height ?? null,
+        image.data.length,
+        image.data,
+      ]
+    );
+
+    inserted += 1;
+  }
+
+  return inserted;
+};
+
+/** Metadata gambar (tanpa bytea) untuk materi yang dikutip jawaban. */
+const findImagesByMaterialIds = async (materialIds = []) => {
+  if (!Array.isArray(materialIds) || materialIds.length === 0) return [];
+
+  const result = await pool.query(
+    `SELECT mi.id, mi.material_id, mi.page_number, mi.image_index, mi.mime_type,
+            mi.width, mi.height, mi.byte_size, m.title AS material_title
+     FROM material_images mi
+     INNER JOIN materials m ON m.id = mi.material_id
+     WHERE mi.material_id = ANY($1::int[])
+     ORDER BY mi.material_id ASC, mi.page_number ASC NULLS LAST, mi.image_index ASC, mi.id ASC`,
+    [materialIds]
+  );
+
+  return result.rows.map(mapImageSummary);
+};
+
+/** Satu gambar + bytea, hanya jika materinya milik user. */
+const findImageById = async (imageId, materialId, userId) => {
+  const result = await pool.query(
+    `SELECT mi.id, mi.material_id, mi.page_number, mi.mime_type, mi.data
+     FROM material_images mi
+     INNER JOIN materials m ON m.id = mi.material_id
+     WHERE mi.id = $1 AND mi.material_id = $2 AND m.user_id = $3`,
+    [imageId, materialId, userId]
+  );
+
+  return result.rows[0] || null;
+};
+
 const searchBySlideNumber = async (slideNumber, limit, conversationId) => {
   if (conversationId == null || !slideNumber) return [];
 
@@ -388,4 +459,7 @@ module.exports = {
   countMaterials,
   countMaterialsInConversation,
   countMaterialsByCategory,
+  insertMaterialImages,
+  findImagesByMaterialIds,
+  findImageById,
 };

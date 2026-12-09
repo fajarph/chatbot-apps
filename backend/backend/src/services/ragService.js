@@ -11,6 +11,7 @@ const {
 const { ragConfig } = require('../config/rag');
 const { buildReferences } = require('../utils/referenceFormatter');
 const { detectQuestionIntent } = require('../utils/questionIntent');
+const { selectAnswerImages } = require('../utils/answerImageSelector');
 const { isMaterialNotFoundReply, MATERIAL_NOT_FOUND_REPLY } = require('../constants/prompts');
 
 const { getLatestRps } = require('./rpsParserService');
@@ -32,6 +33,34 @@ const withCurrentQuestion = (conversationHistory, question) => {
     return [...history.slice(0, -1), { role: 'user', content: text }];
   }
   return [...history, { role: 'user', content: text }];
+};
+
+/**
+ * Pilih gambar dari materi yang dikutip untuk ditampilkan bersama jawaban.
+ * Best effort: kegagalan query tidak boleh menggagalkan jawaban AI.
+ *
+ * @param {string} question
+ * @param {Array<object>} chunks chunk retrieval (berisi materialId + slideNumber)
+ * @returns {Promise<Array<object>>}
+ */
+const resolveAnswerImages = async (question, chunks) => {
+  try {
+    const materialIds = [
+      ...new Set(
+        chunks
+          .map((chunk) => Number(chunk?.materialId))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      ),
+    ];
+
+    if (materialIds.length === 0) return [];
+
+    const images = await materialRepository.findImagesByMaterialIds(materialIds);
+    return selectAnswerImages({ question, chunks, images });
+  } catch (err) {
+    console.warn('[RAG] Gagal memilih gambar jawaban:', err.message);
+    return [];
+  }
 };
 
 /**
@@ -66,6 +95,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
       reply,
       source: 'fallback',
       references: [],
+      images: [],
     };
   }
 
@@ -87,6 +117,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
       });
 
       const usedMaterial = !isMaterialNotFoundReply(reply);
+      const images = usedMaterial ? await resolveAnswerImages(trimmedQuestion, topChunks) : [];
 
       return {
         reply,
@@ -96,6 +127,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
           references: buildReferences(topChunks),
         }),
         ...(!usedMaterial && { references: [] }),
+        images,
       };
     }
 
@@ -103,6 +135,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
       reply: MATERIAL_NOT_FOUND_REPLY,
       source: 'fallback',
       references: [],
+      images: [],
     };
   }
 
@@ -122,6 +155,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
     });
 
     const usedMaterial = !isMaterialNotFoundReply(reply);
+    const images = usedMaterial ? await resolveAnswerImages(trimmedQuestion, topChunks) : [];
 
     return {
       reply,
@@ -131,6 +165,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
         references: buildReferences(topChunks),
       }),
       ...(!usedMaterial && { references: [] }),
+      images,
     };
   }
 
@@ -143,6 +178,7 @@ const generateAnswer = async (question, conversationHistory, conversationId) => 
     reply,
     source: 'fallback',
     references: [],
+    images: [],
   };
 };
 
@@ -179,7 +215,7 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
       yield { type: 'delta', text: delta };
     }
 
-    yield { type: 'done', reply, source: 'fallback', references: [] };
+    yield { type: 'done', reply, source: 'fallback', references: [], images: [] };
     return;
   }
 
@@ -206,6 +242,8 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
       }
 
       const usedMaterial = !isMaterialNotFoundReply(reply);
+      const images = usedMaterial ? await resolveAnswerImages(trimmedQuestion, topChunks) : [];
+
       yield {
         type: 'done',
         reply,
@@ -214,6 +252,7 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
         ...(usedMaterial && {
           materialsUsed: [...new Set(topChunks.map((chunk) => chunk.materialTitle))],
         }),
+        images,
       };
       return;
     }
@@ -223,6 +262,7 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
       reply: MATERIAL_NOT_FOUND_REPLY,
       source: 'fallback',
       references: [],
+      images: [],
     };
     return;
   }
@@ -249,6 +289,8 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
     }
 
     const usedMaterial = !isMaterialNotFoundReply(reply);
+    const images = usedMaterial ? await resolveAnswerImages(trimmedQuestion, topChunks) : [];
+
     yield {
       type: 'done',
       reply,
@@ -257,6 +299,7 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
       ...(usedMaterial && {
         materialsUsed: [...new Set(topChunks.map((chunk) => chunk.materialTitle))],
       }),
+      images,
     };
     return;
   }
@@ -271,7 +314,7 @@ async function* streamAnswer(question, conversationHistory, conversationId) {
     yield { type: 'delta', text: delta };
   }
 
-  yield { type: 'done', reply, source: 'fallback', references: [] };
+  yield { type: 'done', reply, source: 'fallback', references: [], images: [] };
 }
 
 module.exports = {

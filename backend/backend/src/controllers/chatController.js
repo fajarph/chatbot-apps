@@ -3,6 +3,10 @@ const { generateAnswer, streamAnswer } = require('../services/ragService');
 const { AIError } = require('../services/ai');
 const topicRepository = require('../repositories/topicRepository');
 const { escapeLikePattern, buildSnippet } = require('../utils/searchUtils');
+const {
+  normalizeFocusCourse,
+  buildInternalContext,
+} = require('../utils/chatContext');
 
 const DEFAULT_TITLES = new Set(['Chat Baru', 'New Chat']);
 
@@ -77,7 +81,7 @@ const getSessionMessages = async (req, res) => {
     }
 
     const messages = await pool.query(
-      `SELECT id, sender, message, source, "references", created_at
+      `SELECT id, sender, message, source, "references", images, created_at
        FROM chat_messages WHERE session_id = $1 ORDER BY created_at ASC`,
       [id]
     );
@@ -88,6 +92,7 @@ const getSessionMessages = async (req, res) => {
       messages: messages.rows.map((row) => ({
         ...row,
         references: Array.isArray(row.references) ? row.references : [],
+        images: Array.isArray(row.images) ? row.images : [],
       })),
     });
   } catch (err) {
@@ -139,7 +144,7 @@ const sendMessage = async (req, res) => {
     // gagal), lanjut pipeline dengan session yang sudah dibaca.
     if (clientMessageId && !insertedUser) {
       const botRow = await pool.query(
-        `SELECT message, source, "references" FROM chat_messages
+        `SELECT message, source, "references", images FROM chat_messages
          WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
          ORDER BY id LIMIT 1`,
         [session_id, clientMessageId]
@@ -151,6 +156,7 @@ const sendMessage = async (req, res) => {
           source: storedBot.source ?? 'fallback',
           sessionTitle: session.title,
           references: Array.isArray(storedBot.references) ? storedBot.references : [],
+          images: Array.isArray(storedBot.images) ? storedBot.images : [],
         });
       }
     }
@@ -185,35 +191,24 @@ const sendMessage = async (req, res) => {
     }));
 
     let aiQuestion = trimmedMessage;
-    
+
+    const focusCourse = normalizeFocusCourse(req.body.focusCourse);
+    let topic = null;
+
     if (topicId) {
       try {
-        const topic = await topicRepository.getTopicById(topicId);
-        if (topic) {
-          const promptParts = [];
-          if (topic.title) promptParts.push(`Topik: ${topic.title}`);
-          if (topic.meeting_number) promptParts.push(`Pertemuan ${topic.meeting_number}`);
-          
-          const targetText = [];
-          if (topic.cpmk) targetText.push(topic.cpmk);
-          if (topic.sub_cpmk) targetText.push(topic.sub_cpmk);
-          
-          if (targetText.length > 0) {
-            promptParts.push('Target Pembelajaran\n' + targetText.join('\n'));
-          }
-          
-          const internalContext = promptParts.join('\n\n');
-          
-          if (internalContext) {
-            aiQuestion = `${trimmedMessage}\n\n[CONTEXT INTERNAL RPS]\n${internalContext}`;
-          }
-        }
+        topic = await topicRepository.getTopicById(topicId);
       } catch (err) {
         console.error('[Chat] Gagal mengambil detail topik untuk internal context:', err.message);
       }
     }
 
-    const { reply: botReply, source, materialsUsed, references } = await generateAnswer(
+    const internalContext = buildInternalContext({ topic, focusCourse });
+    if (internalContext) {
+      aiQuestion = `${trimmedMessage}\n\n[CONTEXT INTERNAL RPS]\n${internalContext}`;
+    }
+
+    const { reply: botReply, source, materialsUsed, references, images } = await generateAnswer(
       aiQuestion,
       conversationHistory,
       session_id
@@ -221,20 +216,21 @@ const sendMessage = async (req, res) => {
 
     let finalSource = source || 'fallback';
     let finalReferences = Array.isArray(references) ? references : [];
+    let finalImages = Array.isArray(images) ? images : [];
 
     const insertedBotResult = await pool.query(
-      `INSERT INTO chat_messages (session_id, sender, message, client_message_id, source, "references")
-       VALUES ($1, 'bot', $2, $3, $4, $5::jsonb)
+      `INSERT INTO chat_messages (session_id, sender, message, client_message_id, source, "references", images)
+       VALUES ($1, 'bot', $2, $3, $4, $5::jsonb, $6::jsonb)
        ON CONFLICT DO NOTHING
        RETURNING id`,
-      [session_id, botReply, clientMessageId, finalSource, JSON.stringify(finalReferences)]
+      [session_id, botReply, clientMessageId, finalSource, JSON.stringify(finalReferences), JSON.stringify(finalImages)]
     );
 
     let finalReply = botReply;
     if (insertedBotResult.rows.length === 0 && clientMessageId) {
       // Request kembar menang; baca balasan bot yang sudah tersimpan sebagai reply.
       const storedBot = await pool.query(
-        `SELECT message, source, "references" FROM chat_messages
+        `SELECT message, source, "references", images FROM chat_messages
          WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
          ORDER BY id LIMIT 1`,
         [session_id, clientMessageId]
@@ -244,6 +240,7 @@ const sendMessage = async (req, res) => {
         finalReply = stored.message;
         finalSource = stored.source ?? 'fallback';
         finalReferences = Array.isArray(stored.references) ? stored.references : [];
+        finalImages = Array.isArray(stored.images) ? stored.images : [];
       }
     }
 
@@ -253,6 +250,7 @@ const sendMessage = async (req, res) => {
       sessionTitle,
       ...(materialsUsed && { materialsUsed }),
       references: finalReferences,
+      images: finalImages,
     });
   } catch (err) {
     if (err instanceof AIError) {
@@ -320,7 +318,7 @@ const streamMessage = async (req, res) => {
     // Replay: balasan bot sudah tersimpan → kirim sebagai satu event `done`.
     if (clientMessageId && !insertedUser) {
       const botRow = await pool.query(
-        `SELECT message, source, "references" FROM chat_messages
+        `SELECT message, source, "references", images FROM chat_messages
          WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
          ORDER BY id LIMIT 1`,
         [session_id, clientMessageId]
@@ -334,6 +332,7 @@ const streamMessage = async (req, res) => {
           source: storedBot.source ?? 'fallback',
           sessionTitle: session.title,
           references: Array.isArray(storedBot.references) ? storedBot.references : [],
+          images: Array.isArray(storedBot.images) ? storedBot.images : [],
         });
         res.end();
         return;
@@ -370,30 +369,20 @@ const streamMessage = async (req, res) => {
 
     let aiQuestion = trimmedMessage;
 
+    const focusCourse = normalizeFocusCourse(req.body.focusCourse);
+    let topic = null;
+
     if (topicId) {
       try {
-        const topic = await topicRepository.getTopicById(topicId);
-        if (topic) {
-          const promptParts = [];
-          if (topic.title) promptParts.push(`Topik: ${topic.title}`);
-          if (topic.meeting_number) promptParts.push(`Pertemuan ${topic.meeting_number}`);
-
-          const targetText = [];
-          if (topic.cpmk) targetText.push(topic.cpmk);
-          if (topic.sub_cpmk) targetText.push(topic.sub_cpmk);
-
-          if (targetText.length > 0) {
-            promptParts.push('Target Pembelajaran\n' + targetText.join('\n'));
-          }
-
-          const internalContext = promptParts.join('\n\n');
-          if (internalContext) {
-            aiQuestion = `${trimmedMessage}\n\n[CONTEXT INTERNAL RPS]\n${internalContext}`;
-          }
-        }
+        topic = await topicRepository.getTopicById(topicId);
       } catch (err) {
         console.error('[Chat:stream] Gagal mengambil detail topik:', err.message);
       }
+    }
+
+    const internalContext = buildInternalContext({ topic, focusCourse });
+    if (internalContext) {
+      aiQuestion = `${trimmedMessage}\n\n[CONTEXT INTERNAL RPS]\n${internalContext}`;
     }
 
     startSse(res);
@@ -401,6 +390,7 @@ const streamMessage = async (req, res) => {
     let finalReply = '';
     let finalSource = 'fallback';
     let finalReferences = [];
+    let finalImages = [];
     let finalMaterialsUsed;
 
     try {
@@ -412,6 +402,7 @@ const streamMessage = async (req, res) => {
           finalReply = event.reply || finalReply;
           finalSource = event.source || 'fallback';
           finalReferences = Array.isArray(event.references) ? event.references : [];
+          finalImages = Array.isArray(event.images) ? event.images : [];
           finalMaterialsUsed = event.materialsUsed;
         }
       }
@@ -436,16 +427,16 @@ const streamMessage = async (req, res) => {
     }
 
     const insertedBotResult = await pool.query(
-      `INSERT INTO chat_messages (session_id, sender, message, client_message_id, source, "references")
-       VALUES ($1, 'bot', $2, $3, $4, $5::jsonb)
+      `INSERT INTO chat_messages (session_id, sender, message, client_message_id, source, "references", images)
+       VALUES ($1, 'bot', $2, $3, $4, $5::jsonb, $6::jsonb)
        ON CONFLICT DO NOTHING
        RETURNING id`,
-      [session_id, finalReply, clientMessageId, finalSource, JSON.stringify(finalReferences)]
+      [session_id, finalReply, clientMessageId, finalSource, JSON.stringify(finalReferences), JSON.stringify(finalImages)]
     );
 
     if (insertedBotResult.rows.length === 0 && clientMessageId) {
       const storedBot = await pool.query(
-        `SELECT message, source, "references" FROM chat_messages
+        `SELECT message, source, "references", images FROM chat_messages
          WHERE session_id = $1 AND client_message_id = $2 AND sender = 'bot'
          ORDER BY id LIMIT 1`,
         [session_id, clientMessageId]
@@ -455,6 +446,7 @@ const streamMessage = async (req, res) => {
         finalReply = stored.message;
         finalSource = stored.source ?? 'fallback';
         finalReferences = Array.isArray(stored.references) ? stored.references : [];
+        finalImages = Array.isArray(stored.images) ? stored.images : [];
       }
     }
 
@@ -465,6 +457,7 @@ const streamMessage = async (req, res) => {
       sessionTitle,
       ...(finalMaterialsUsed && { materialsUsed: finalMaterialsUsed }),
       references: finalReferences,
+      images: finalImages,
     });
     res.end();
   } catch (err) {

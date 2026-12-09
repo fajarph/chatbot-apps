@@ -79,10 +79,24 @@ const getTopicById = async (id) => {
   return result.rows[0] || null;
 };
 
+/**
+ * Hitung jumlah topik/pertemuan milik satu dokumen RPS.
+ * @param {number} rpsDocumentId
+ * @returns {Promise<number>}
+ */
+const countByRpsDocumentId = async (rpsDocumentId) => {
+  const result = await pool.query(
+    'SELECT COUNT(*)::int AS count FROM rps_topics WHERE rps_document_id = $1',
+    [rpsDocumentId]
+  );
+  return result.rows[0]?.count ?? 0;
+};
+
 module.exports = {
   deleteAllTopics,
   deleteByRpsDocumentId,
   insertTopics,
   getAllTopics,
   getTopicById,
+  countByRpsDocumentId,
 };

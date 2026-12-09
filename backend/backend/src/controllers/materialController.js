@@ -174,6 +174,36 @@ const deleteMaterial = async (req, res) => {
   }
 };
 
+// GET /api/materials/:materialId/images/:imageId — bytea gambar materi
+const getMaterialImage = async (req, res) => {
+  const { materialId, imageId } = req.params;
+
+  // ID tidak valid diperlakukan sama dengan tidak ditemukan (jangan bocorkan
+  // informasi keberadaan materi user lain).
+  if (!/^\d+$/.test(materialId) || !/^\d+$/.test(imageId)) {
+    return res.status(404).json({ message: 'Gambar tidak ditemukan' });
+  }
+
+  try {
+    const image = await materialService.getMaterialImage(
+      Number(materialId),
+      Number(imageId),
+      req.user.id
+    );
+
+    if (!image || !image.data) {
+      return res.status(404).json({ message: 'Gambar tidak ditemukan' });
+    }
+
+    res.set('Content-Type', image.mime_type || 'application/octet-stream');
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(image.data);
+  } catch (err) {
+    console.error('[Material] Get image error:', err.message);
+    res.status(500).json({ message: 'Gagal mengambil gambar materi' });
+  }
+};
+
 // POST /api/materials/rechunk
 const rechunkMaterials = async (_req, res) => {
   try {
@@ -195,6 +225,7 @@ module.exports = {
   uploadImageMaterial,
   getMaterials,
   getMaterialById,
+  getMaterialImage,
   deleteMaterial,
   rechunkMaterials,
 };

@@ -2,6 +2,7 @@ const path = require('path');
 const pool = require('../config/database');
 const materialRepository = require('../repositories/materialRepository');
 const { extractTextFromDocument, FILE_TYPE_LABELS } = require('./documentExtractorService');
+const { extractImagesFromDocument } = require('./imageExtractionService');
 const { splitTextIntoChunks, splitSegmentsIntoChunks } = require('./chunkService');
 const { describeImage } = require('./ai');
 
@@ -61,6 +62,25 @@ const saveChunksForMaterial = async (materialId, content, segments = null) => {
 
   await materialRepository.saveMaterialChunks(materialId, chunkEntries);
   return chunkEntries.length;
+};
+
+/**
+ * Ekstraksi gambar dokumen bersifat best effort: kegagalan (PDF rusak, format
+ * tidak didukung, dll.) hanya dicatat sebagai warning dan tidak menggagalkan
+ * upload materi.
+ */
+const extractAndStoreImages = async (materialId, buffer, filename) => {
+  try {
+    const images = await extractImagesFromDocument(buffer, filename);
+    if (!images.length) return 0;
+
+    return await materialRepository.insertMaterialImages(materialId, images);
+  } catch (err) {
+    console.warn(
+      `[Material] Ekstraksi gambar gagal (material ${materialId}): ${err.message}`
+    );
+    return 0;
+  }
 };
 
 const resolveConversationId = async (userId, conversationId) => {
@@ -129,6 +149,12 @@ const uploadMaterialFile = async (file, title, { userId, conversationId }) => {
 
   const chunksCreated = await saveChunksForMaterial(material.id, extractedText, segments);
 
+  const imagesExtracted = await extractAndStoreImages(
+    material.id,
+    file.buffer,
+    file.originalname
+  );
+
   return {
     material,
     conversationId: resolvedConversationId,
@@ -137,6 +163,7 @@ const uploadMaterialFile = async (file, title, { userId, conversationId }) => {
     fileTypeLabel: FILE_TYPE_LABELS[fileType] || fileType,
     charactersExtracted: extractedText.length,
     chunksCreated,
+    imagesExtracted,
   };
 };
 
@@ -201,6 +228,18 @@ const getMaterialById = async (id, userId) => {
   return materialRepository.findMaterialById(id, userId);
 };
 
+/** Gambar materi (bytea) — hanya untuk materi milik user. */
+const getMaterialImage = async (materialId, imageId, userId) => {
+  const parsedMaterialId = Number(materialId);
+  const parsedImageId = Number(imageId);
+
+  if (!Number.isInteger(parsedMaterialId) || !Number.isInteger(parsedImageId)) {
+    return null;
+  }
+
+  return materialRepository.findImageById(parsedImageId, parsedMaterialId, userId);
+};
+
 const deleteMaterial = async (id, userId) => {
   const deleted = await materialRepository.deleteMaterialById(id, userId);
 
@@ -221,6 +260,7 @@ module.exports = {
   saveChunksForMaterial,
   getMaterialsByConversation,
   getMaterialById,
+  getMaterialImage,
   deleteMaterial,
   resolveConversationId,
   UploadLimitError,

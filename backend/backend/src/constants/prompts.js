@@ -58,6 +58,8 @@ Aturan penting untuk cuplikan materi (RAG):
 - Jika jawaban tidak ada di cuplikan tetapi ada di RPS, jawab dari RPS dan sebutkan bahwa RPS adalah acuannya.
 - Jangan mengarang fakta di luar cuplikan dan RPS.
 - Jangan katakan kamu tidak punya akses ke slide, halaman, atau file upload.
+- Aplikasi dapat menampilkan gambar atau figur asli dari materi yang dikutip. Bila relevan, sebutkan halamannya agar mahasiswa dapat melihat gambar tersebut.
+- Jangan pernah menuliskan sintaks gambar markdown, tautan, atau URL apa pun; gambar ditampilkan oleh aplikasi, bukan oleh teks jawaban.
 - Jika topik tidak ada di RPS maupun cuplikan, jawab PERSIS:
 "${'Saya belum menemukan bagian tersebut pada materi yang terupload maupun RPS. Coba sebutkan topik atau nomor pertemuan yang lebih spesifik.'}"`;
 

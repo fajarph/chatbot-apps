@@ -8,6 +8,7 @@ const {
   uploadImageMaterial,
   getMaterials,
   getMaterialById,
+  getMaterialImage,
   deleteMaterial,
   rechunkMaterials,
 } = require('../controllers/materialController');
@@ -38,6 +39,8 @@ router.post('/rechunk', requireAdmin, rechunkMaterials);
 router.post('/upload', materialUpload.single('file'), handleUploadError, uploadMaterial);
 router.post('/upload-image', imageUpload.single('file'), handleUploadError, uploadImageMaterial);
 router.get('/', getMaterials);
+// Route gambar harus sebelum '/:id' agar tidak tertukar dengan parameter ID.
+router.get('/:materialId/images/:imageId', getMaterialImage);
 router.get('/:id', getMaterialById);
 router.delete('/:id', deleteMaterial);
 
