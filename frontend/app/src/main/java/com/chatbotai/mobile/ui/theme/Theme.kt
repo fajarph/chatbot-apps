@@ -13,16 +13,16 @@ import androidx.core.view.WindowCompat
 enum class ThemeMode { Light, Dark, System }
 
 private val LightScheme = lightColorScheme(
-    primary = Emerald,
-    onPrimary = OnEmerald,
-    secondary = EmeraldDeep,
+    primary = Azure,
+    onPrimary = OnAzure,
+    secondary = AzureDeep,
     onSecondary = PaperWhite,
-    background = MintCanvas,
-    onBackground = ForestInk,
+    background = SkyCanvas,
+    onBackground = InkNavy,
     surface = PaperWhite,
-    onSurface = ForestInk,
-    surfaceVariant = EmeraldWash,
-    onSurfaceVariant = ForestMuted,
+    onSurface = InkNavy,
+    surfaceVariant = AzureWash,
+    onSurfaceVariant = SlateMuted,
     outline = Hairline,
     outlineVariant = Hairline,
     error = ClayError,
@@ -30,9 +30,9 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Emerald,
-    onPrimary = OnEmerald,
-    secondary = MintAccent,
+    primary = Azure,
+    onPrimary = OnAzure,
+    secondary = SkyAccent,
     onSecondary = NightCanvas,
     background = NightCanvas,
     onBackground = NightInk,

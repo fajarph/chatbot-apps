@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+
+    <!--
+      Legacy launcher PNGs (mipmap-*dpi/ic_launcher.png) intentionally use a
+      full-bleed opaque #FFFFFF background so API 24-25 renders the same tile as
+      the Android 8+ adaptive icon. Only pre-26 builds load these rasters; every
+      modern launcher uses mipmap-anydpi-v26/ic_launcher.xml, where the shape mask
+      is applied by the system.
+      See frontend/design/brand/README.md for the generation rules.
+    -->
+    <issue id="IconLauncherShape" severity="ignore" />
+
+</lint>
