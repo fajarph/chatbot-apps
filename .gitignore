@@ -1,6 +1,9 @@
 # Dependencies and build output
 node_modules/
 **/build/
+**/release/
+*.apk
+.aab
 .gradle/
 frontend/.gradle/
 .kotlin/
@@ -14,6 +17,8 @@ local.properties
 !.env.example
 *.jks
 *.keystore
+keystore.properties
+frontend/keystore/
 
 # Runtime uploads (code uses multer memoryStorage)
 backend/backend/uploads/
@@ -30,6 +35,8 @@ Thumbs.db
 
 # Large design assets (kept out of the code repo)
 frontend/design/figma/
+frontend/design/brand/*.jpg
+frontend/design/brand/*.jpeg
 .neon
 
 # Neon CLI: skills & project link (regenerate dengan 'neon init')
