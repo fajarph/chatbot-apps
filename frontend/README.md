@@ -68,6 +68,12 @@ Atau jalankan semua dari root repo: `.\scripts\run-dev.ps1` (backend + ngrok +
 install APK). Backend listen di port `5001`, jadi tunnel harus
 `ngrok http 5001 --url https://direction-stylishly-jubilant.ngrok-free.dev`.
 
+Kalau backend sudah di-deploy ke Render, arahkan build ke URL service Render tanpa
+ngrok: ganti `releaseApiBaseUrl` di `app/build.gradle.kts`, atau timpa saat build
+dengan `-PAPI_BASE_URL=https://chatbot-jaringan-api.onrender.com` (sesuaikan nama
+service). Detail deploy ada di
+[`../docs/DEPLOY-RENDER.md`](../docs/DEPLOY-RENDER.md).
+
 
 Ringkasan yang relevan untuk adapter:
 

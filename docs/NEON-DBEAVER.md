@@ -162,11 +162,9 @@ pooler agar tidak menghabiskan batas koneksi.
 
 ## 9. SSL
 
-`backend/backend/src/config/database.js` selalu mengaktifkan SSL. Neon mewajibkan
-SSL, jadi kombinasi ini aman dan tidak perlu konfigurasi tambahan.
-
-Bila nanti tersedia env `DB_SSL` (tiket BE-05), nilainya **harus tetap `true`**
-saat memakai Neon. `DB_SSL=false` hanya untuk PostgreSQL lokal yang SSL-nya mati.
+`backend/backend/src/config/database.js` mengaktifkan SSL secara default (`DB_SSL`
+default `true`). Neon mewajibkan SSL, jadi biarkan `DB_SSL` kosong atau `true` saat
+memakai Neon. `DB_SSL=false` hanya untuk PostgreSQL lokal yang SSL-nya mati.
 
 ## 10. Branch database per pull request (opsional)
 

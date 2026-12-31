@@ -1,0 +1,91 @@
+# Blueprint Render untuk backend Express (Chatbot Jaringan Komputer).
+# Dokumentasi: https://render.com/docs/blueprint-spec
+#
+# Catatan:
+# - Database memakai Neon PostgreSQL eksternal (bukan Render Postgres),
+#   jadi DB_* diisi manual di dashboard Render.
+# - PORT TIDAK di-hardcode: Render menyetel PORT sendiri dan src/index.js
+#   membaca process.env.PORT.
+# - Nilai rahasia memakai `sync: false` (diisi saat membuat Blueprint /
+#   lewat Environment di dashboard Render). Jangan isi secret di file ini.
+
+services:
+  - type: web
+    name: chatbot-jaringan-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: backend/backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # --- Umum ---
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+
+      # --- Database (Neon PostgreSQL) ---
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_SSL
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      # --- Auth ---
+      - key: JWT_SECRET
+        sync: false
+
+      # --- Provider AI (default: gemini) ---
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY_1
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_MAX_OUTPUT_TOKENS
+        value: "1024"
+      - key: GEMINI_KEY_COOLDOWN_MS
+        value: "300000"
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_BASE_URL
+        value: https://api.deepseek.com
+      - key: DEEPSEEK_MODEL
+        value: deepseek-flash
+      - key: DEEPSEEK_MAX_OUTPUT_TOKENS
+        value: "1024"
+      - key: DEEPSEEK_TIMEOUT_MS
+        value: "60000"
+      - key: DEEPSEEK_THINKING
+        value: disabled
+
+      # --- RAG ---
+      - key: RAG_TOP_K
+        value: "5"
+      - key: RAG_MAX_REFERENCES
+        value: "3"
+      - key: RAG_MIN_RANK_SCORE
+        value: "0.05"
+      - key: RAG_MIN_KEYWORD_LENGTH
+        value: "3"
+      - key: RAG_RETRIEVAL_PROVIDER
+        value: postgres
+
+      # --- Upload ---
+      - key: MATERIAL_DAILY_UPLOAD_LIMIT
+        value: "2"
+
+      # --- CORS untuk frontend web (opsional; app Android tidak butuh) ---
+      # Isi origin frontend dipisah koma, mis: https://app-kamu.vercel.app
+      - key: FRONTEND_URL
+        sync: false
