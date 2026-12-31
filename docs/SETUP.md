@@ -10,8 +10,10 @@ Dokumen terkait:
 - [`PRD.md`](../PRD.md) — kontrak API, kondisi proyek, dan rencana integrasi.
 - [`frontend/README.md`](../frontend/README.md) — catatan khusus aplikasi Android.
 - [`NEON-DBEAVER.md`](NEON-DBEAVER.md) — memakai Neon (PostgreSQL cloud) dan klien DBeaver.
+- [`DEPLOY-RENDER.md`](DEPLOY-RENDER.md) — deploy backend ke Render (free tier) lewat Blueprint `render.yaml`.
 
-> Repo ini tidak memakai `engines`, `.nvmrc`, `Dockerfile`, atau tool monorepo.
+> Versi Node dipatok lewat `engines` di `backend/backend/package.json` (Node 22–24);
+> repo ini tidak memakai `.nvmrc`, `Dockerfile`, atau tool monorepo.
 > Semua perintah backend dijalankan dari `backend/backend`; perintah Android dari
 > `frontend`.
 >
@@ -22,15 +24,16 @@ Dokumen terkait:
 
 | Komponen | Dibutuhkan untuk | Wajib? | Catatan |
 |---|---|---|---|
-| Node.js 18+ | Backend dan generator ikon | Ya, untuk backend | Versi 18+ disarankan karena `tools/gen-icons.mjs` memakai `fetch` global. Repo tidak mematok versi Node. |
+| Node.js 22–24 | Backend dan generator ikon | Ya, untuk backend | Dipatok lewat `engines` di `backend/backend/package.json` (`>=22 <25`). `tools/gen-icons.mjs` memakai `fetch` global. |
 | npm | Install dependency backend | Ya | Ikut terpasang bersama Node.js. |
 | PostgreSQL | Database backend | Ya | Butuh server PostgreSQL dan `psql`. Tidak ada versi minimum yang dipatok repo; migrasi memakai `to_tsvector('indonesian', ...)` dan GIN index. Bisa memakai PostgreSQL lokal **atau** Neon (cloud) — lihat [`NEON-DBEAVER.md`](NEON-DBEAVER.md). |
-| API key provider AI | Fitur chat/AI | Ya, untuk fitur AI | Isi key untuk provider yang dipilih `AI_PROVIDER`: `GEMINI_API_KEY_1` (Gemini, default) atau `DEEPSEEK_API_KEY` (DeepSeek). Tanpa key provider aktif, server tetap berjalan tetapi `POST /api/chat` mengembalikan 503. |
+| API key provider AI | Fitur chat/AI | Ya, untuk start server | Isi key untuk provider yang dipilih `AI_PROVIDER`: `GEMINI_API_KEY_1` (Gemini, default) atau `DEEPSEEK_API_KEY` (DeepSeek). Tanpa key provider aktif, `src/index.js` (`validateStartupEnv`) gagal start dengan `process.exit(1)`. |
 | JDK 21 | Build aplikasi Android | Ya, untuk build Android | `frontend/gradle.properties` menunjuk ke JDK 21 Temurin. Build menargetkan bytecode Java 17. Gradle 8.7 tidak kompatibel dengan JDK 25 bawaan Android Studio. |
 | Android Studio | Membuka/menjalankan app | Ya, untuk Android | Gunakan versi yang mendukung AGP 8.6.0. |
 | Android SDK Platform 35 | Compile/target Android | Ya, untuk build Android | `compileSdk = 35`, `targetSdk = 35`, `minSdk = 24`. |
 | Emulator atau perangkat Android API 24+ | Menjalankan app | Ya, untuk `installDebug`/Run | `minSdk` aplikasi adalah 24. |
 | Akun Vercel | Deploy backend | Opsional | Lihat bagian [Deploy ke Vercel](#5-deploy-backend-ke-vercel). |
+| Akun Render | Deploy backend (disarankan) | Opsional | Free tier, tidur saat idle. Lihat [`DEPLOY-RENDER.md`](DEPLOY-RENDER.md). |
 
 ## 2. Backend
 
@@ -142,8 +145,11 @@ Default server:
 
 Tanpa key untuk provider yang aktif (`GEMINI_API_KEY_1`/`GEMINI_API_KEY` saat
 `AI_PROVIDER=gemini`, atau `DEEPSEEK_API_KEY` saat `AI_PROVIDER=deepseek`), server
-tetap start. Log akan menunjukkan key yang gagal dimuat, dan permintaan chat akan
-gagal 503.
+**tidak** start: `validateStartupEnv()` di `src/index.js` memanggil
+`validateAiConfig()`, mencetak `❌ Server tidak dijalankan karena konfigurasi
+environment belum lengkap`, lalu `process.exit(1)`. Hal yang sama berlaku jika
+`JWT_SECRET` kosong. Key yang tidak valid tetapi terisi tetap lolos startup dan
+baru gagal saat chat dipanggil.
 
 ### 2.6b Ngrok (domain tetap) untuk HP fisik
 
@@ -235,6 +241,7 @@ Nilai default di bawah adalah default di kode atau contoh di `.env.example`.
 | `DB_NAME` | Ya | — | Nama database. Contoh: `chatbot_jaringan`. Harus dibuat manual. |
 | `DB_USER` | Ya | — | User PostgreSQL. |
 | `DB_PASSWORD` | Ya | — | Password PostgreSQL. |
+| `DB_SSL` | Tidak | `true` | SSL untuk koneksi database. Set `false` hanya untuk PostgreSQL lokal tanpa SSL; biarkan `true` untuk Neon. |
 | `AI_PROVIDER` | Tidak | `gemini` | `gemini` atau `deepseek`. Hanya provider yang aktif yang divalidasi saat startup. |
 | `GEMINI_API_KEY_1` | Ya bila `AI_PROVIDER=gemini` | — | Key bernomor. Semua `GEMINI_API_KEY_<angka>` dibaca dan dirotasi. |
 | `GEMINI_API_KEY` | Tidak | — | Fallback tanpa nomor, hanya dipakai jika tidak ada key bernomor sama sekali. |
@@ -257,8 +264,9 @@ Nilai default di bawah adalah default di kode atau contoh di `.env.example`.
 | `VERCEL` | Tidak | — | Di-set otomatis oleh Vercel menjadi `1`; jangan set manual untuk development lokal. Saat nilainya `1`, server tidak memanggil `app.listen`. |
 
 Catatan Neon: semua nilai `DB_*` diisi dari connection string Neon (host **direct**
-untuk migrasi, host **pooler** untuk runtime serverless). Kode selalu memaksa SSL,
-jadi tidak ada opsi tambahan yang perlu diisi. Detail: [`NEON-DBEAVER.md`](NEON-DBEAVER.md).
+untuk migrasi, host **pooler** untuk runtime serverless). SSL aktif secara default
+(`DB_SSL` default `true`); untuk Neon biarkan default atau `true`, dan set
+`DB_SSL=false` hanya untuk PostgreSQL lokal tanpa SSL. Detail: [`NEON-DBEAVER.md`](NEON-DBEAVER.md).
 
 ### 2.10 Route dan admin
 
@@ -376,19 +384,15 @@ ditambahkan.
 **Gejala:** `npm run migrate` gagal, atau log server menampilkan error koneksi
 seperti `The server does not support SSL connections`.
 
-**Sebab:** `src/config/database.js` selalu mengaktifkan SSL:
+**Sebab:** `src/config/database.js` mengaktifkan SSL secara default (`DB_SSL`
+default `true`, `rejectUnauthorized: false`), sedangkan server PostgreSQL lokal
+tidak mendukung SSL.
 
-```js
-ssl: {
-  rejectUnauthorized: false,
-},
-```
-
-Tidak ada environment variable untuk mematikan SSL.
-
-**Solusi:** aktifkan SSL di server PostgreSQL lokal, atau gunakan instance
+**Solusi:** set `DB_SSL=false` di `backend/backend/.env`, lalu restart server.
+Alternatifnya, aktifkan SSL di server PostgreSQL lokal atau gunakan instance
 PostgreSQL yang menerima koneksi SSL. `rejectUnauthorized: false` membuat
 sertifikat self-signed tetap diterima, tetapi server tetap harus mendukung SSL.
+Untuk Neon, biarkan `DB_SSL` kosong (default `true`) atau `true`.
 
 ### (b) Database belum ada
 
@@ -419,9 +423,11 @@ harus dibaca dari log server, bukan dari respons HTTP.
 **Kemungkinan penyebab:**
 
 - `AI_PROVIDER` tidak cocok dengan key yang diisi (mis. `AI_PROVIDER=deepseek`
-  tetapi hanya `GEMINI_API_KEY_*` yang terisi, atau sebaliknya).
-- Key provider aktif tidak terbaca. Untuk Gemini, cek log startup
-  `[Gemini] Loaded 0 API Keys`.
+  tetapi hanya `GEMINI_API_KEY_*` yang terisi, atau sebaliknya). Jika key provider
+  aktif sama sekali kosong, server sudah gagal saat startup (`process.exit(1)`),
+  bukan mengembalikan 503.
+- Key provider aktif tidak terbaca. Jika kosong sama sekali, server gagal start
+  (`validateStartupEnv` → `exit 1`); untuk Gemini, cek pesan `[Gemini] Loaded 0 API Keys`.
 - Placeholder `your_key_here` dari `.env.example` belum diganti. Nilai itu tetap
   terbaca sebagai key, lalu permintaan AI gagal karena key dianggap tidak valid.
 - Untuk Gemini: semua key sedang ditandai tidak tersedia sementara setelah error
@@ -492,6 +498,13 @@ dengan koma) lalu restart server.
 
 ## 5. Deploy backend ke Vercel
 
+> **Disarankan: Render (free tier).** Untuk backend yang selalu hidup, pakai Render
+> lewat Blueprint `render.yaml` di root repo. Catatan: free tier Render tidur saat
+> idle, jadi request pertama setelah lama diam bisa lambat. Panduan lengkap (env,
+> migrasi, URL Android) ada di [`DEPLOY-RENDER.md`](DEPLOY-RENDER.md).
+>
+> Bagian di bawah tetap berlaku untuk opsi Vercel.
+
 Backend sudah memiliki konfigurasi Vercel:
 
 - `api/index.js` mengekspor aplikasi Express.
@@ -519,8 +532,8 @@ Catatan:
 
 - Langkah di atas berdasarkan konfigurasi repo; deployment ke akun Vercel belum
   diuji dalam dokumen ini.
-- Database harus dapat diakses dari internet dan **mendukung SSL**, karena pool
-  selalu memakai SSL.
+- Database harus dapat diakses dari internet dan **mendukung SSL**, karena `DB_SSL`
+  default `true` (jangan set `false` di produksi).
 - Migrasi tidak dijalankan otomatis saat deploy. Jalankan `npm run migrate` dari
   mesin yang bisa mengakses database produksi, dengan environment database
   produksi.
@@ -531,8 +544,9 @@ Catatan:
 
 ## 6. Yang belum ada
 
-- **Test otomatis:** tidak ada script `test` di `package.json` backend, tidak ada
-  file test backend maupun Android.
+- **Test otomatis:** backend punya `npm test` (`node --test "test/**/*.test.js"`,
+  13 file / 71 test, tanpa network/DB) dan Android punya unit test
+  (`.\gradlew.bat :app:testDebugUnitTest`), tetapi keduanya belum dijalankan otomatis.
 - **CI:** tidak ada folder `.github/workflows` atau pipeline otomatis lainnya.
 - **Linter/formatter:** tidak ada konfigurasi ESLint, Prettier, ktlint, atau
   detekt.
@@ -549,6 +563,7 @@ Catatan:
 - [`README.md`](../README.md) — ringkasan dan quickstart.
 - [`frontend/README.md`](../frontend/README.md) — struktur dan status aplikasi
   Android.
+- [`DEPLOY-RENDER.md`](DEPLOY-RENDER.md) — deploy backend ke Render (free tier).
 
 Dokumen ini diverifikasi terhadap kode repo per 4 November 2026.
 

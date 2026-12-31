@@ -5,7 +5,8 @@ penyedia AI Gemini atau DeepSeek (dipilih lewat `AI_PROVIDER`), dan aplikasi And
 Kotlin/Jetpack Compose.
 
 Panduan setup lengkap (prasyarat, environment, troubleshooting, deploy) ada di
-[`docs/SETUP.md`](docs/SETUP.md).
+[`docs/SETUP.md`](docs/SETUP.md). Untuk deploy backend ke Render (free tier) lewat
+Blueprint `render.yaml`, lihat [`docs/DEPLOY-RENDER.md`](docs/DEPLOY-RENDER.md).
 
 ## Status
 
@@ -73,7 +74,7 @@ jadi pastikan sudah berada di Chat setelah server dinyalakan ulang.
 
 ## Prasyarat
 
-- Backend: Node.js 18+ dan PostgreSQL; API key untuk provider AI aktif — Gemini
+- Backend: Node.js 22–24 (`engines` di `backend/backend/package.json`) dan PostgreSQL; API key untuk provider AI aktif — Gemini
   (`GEMINI_API_KEY_1`, default) atau DeepSeek (`DEEPSEEK_API_KEY`).
 - Database: PostgreSQL lokal **atau** Neon (cloud) — lihat [`docs/NEON-DBEAVER.md`](docs/NEON-DBEAVER.md).
 - Android: JDK 21 dan Android SDK Platform 35.
@@ -189,6 +190,7 @@ backend/backend/   # Express API + migrasi + service RAG
                    #   src/services/ai/ = facade & registry provider AI (Gemini/DeepSeek)
 frontend/          # Android app (Compose)
 docs/SETUP.md      # setup development, environment, troubleshooting, deploy
+docs/DEPLOY-RENDER.md # deploy backend ke Render (free tier)
 docs/NEON-DBEAVER.md  # database Neon (cloud) dan klien DBeaver
 docs/USER-DIAGRAM.md  # aktor, use case diagram, user journey
 PRD.md             # analisis kondisi, kontrak API, rencana kerja
